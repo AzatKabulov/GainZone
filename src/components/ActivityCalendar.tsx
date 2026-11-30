@@ -173,9 +173,11 @@ export function ActivityCalendar({ list, goal }: { list: Workout[]; goal: number
           {streak ? <Pill icon="flame" label={`${streak} WK`} color="#F59E0B" /> : null}
         </View>
 
-        <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: c.border }}>
-          {day ? <DayDetail day={day} workouts={byDay[day] ?? []} /> : <Txt variant="small" color={c.textDim}>No workouts in this month — tap a day to see details.</Txt>}
-        </View>
+        {day && ((byDay[day]?.length ?? 0) > 0 || day < today) ? (
+          <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: c.border }}>
+            <DayDetail day={day} workouts={byDay[day] ?? []} />
+          </View>
+        ) : null}
       </Card>
     </Animated.View>
   );
@@ -193,9 +195,8 @@ export function DayDetail({ day, workouts }: { day: string; workouts: Workout[] 
   if (!workouts.length) {
     return (
       <Animated.View key={day} entering={FadeIn.duration(180)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <Ionicons name={day === today ? 'flash-outline' : 'moon-outline'} size={16} color={c.textFaint} />
-        <Txt variant="small" color={c.textDim} style={{ flex: 1 }}>
-          {day === today ? 'Nothing logged today yet.' : `${relativeLabel(day)} — rest day.`}
+        <Txt variant="label" color={c.textDim} style={{ flex: 1 }}>
+          {relativeLabel(day)}
         </Txt>
         {day < today ? (
           <Press tapHaptic hitSlop={8} onPress={() => router.push(`/session/${createPastWorkout(day)}?log=1`)}>
@@ -308,7 +309,7 @@ export function RecoveryStrip({ list }: { list: Workout[] }) {
     <View style={{ marginTop: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
         <Txt variant="label" style={{ flex: 1 }}>
-          RECOVERY · DAYS SINCE TRAINED
+          RECOVERY
         </Txt>
         <Press tapHaptic hitSlop={8} onPress={() => router.push('/body')}>
           <Txt variant="label" color={accent}>
@@ -331,22 +332,6 @@ export function RecoveryStrip({ list }: { list: Workout[] }) {
           );
         })}
       </View>
-      <View style={{ flexDirection: 'row', gap: 14, marginTop: 8 }}>
-        <Legend color="#EF4444" label="RECOVERING" />
-        <Legend color={accent} label="READY" />
-        <Legend color={c.textDim} label="DUE" />
-      </View>
-    </View>
-  );
-}
-
-function Legend({ color, label }: { color: string; label: string }) {
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color }} />
-      <Txt variant="label" style={{ fontSize: 9 }}>
-        {label}
-      </Txt>
     </View>
   );
 }

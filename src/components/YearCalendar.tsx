@@ -83,14 +83,8 @@ export function YearCalendar({ list, year: yearProp, onYear }: { list: Workout[]
           <Text style={{ fontFamily: fonts.display, fontSize: 52, lineHeight: 56, color: c.text, letterSpacing: 0.5 }}>{year}</Text>
           {years.length > 1 ? <Ionicons name="chevron-forward" size={18} color={c.textDim} style={{ marginTop: 6 }} /> : null}
         </Press>
-        <View style={{ alignItems: 'flex-end' }}>
-          <Text style={{ fontFamily: fonts.display, fontSize: 52, lineHeight: 56, color: accent, letterSpacing: 0.5 }}>{total}</Text>
-          <Text style={{ fontFamily: fonts.mono, fontSize: 9, letterSpacing: 1.4, color: c.textFaint, marginTop: -4 }}>DAYS TRAINED</Text>
-        </View>
+        <Text style={{ fontFamily: fonts.display, fontSize: 52, lineHeight: 56, color: accent, letterSpacing: 0.5 }}>{total}</Text>
       </View>
-      <Txt variant="small" color={c.textDim} style={{ marginTop: 6 }}>
-        One square per day. Lit on the days you trained.
-      </Txt>
 
       <View onLayout={(e: LayoutChangeEvent) => setWidth(Math.floor(e.nativeEvent.layout.width))} style={{ marginTop: 20, flexDirection: 'row', flexWrap: 'wrap', columnGap: MONTH_GAP, rowGap: 22 }}>
         {width
@@ -138,7 +132,7 @@ export function YearCalendar({ list, year: yearProp, onYear }: { list: Workout[]
       </View>
 
       <View style={{ marginTop: 20, paddingTop: 14, borderTopWidth: 1, borderTopColor: c.border }}>
-        {day ? <DayDetail day={day} workouts={byDay[day] ?? []} /> : <Txt variant="small" color={c.textDim}>Tap a day to see what you did.</Txt>}
+        {day ? <DayDetail day={day} workouts={byDay[day] ?? []} /> : null}
       </View>
     </Card>
   );
