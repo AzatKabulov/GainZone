@@ -30,7 +30,7 @@ export function useSheetDrag(onClose: () => void): SheetDrag {
 
   // slide in
   useEffect(() => {
-    y.set(withSpring(0, { damping: 28, stiffness: 300, overshootClamping: true }));
+    y.set(withSpring(0, { damping: 28, stiffness: 230, overshootClamping: true }));
   }, [y]);
 
   const gesture = usePanGesture({
@@ -45,9 +45,9 @@ export function useSheetDrag(onClose: () => void): SheetDrag {
     onDeactivate: (e) => {
       'worklet';
       if (y.value > 70 || e.velocityY > 550) {
-        // carry on with the speed of the finger (140–230 ms)
+        // carry on with the speed of the finger (220–320 ms)
         const left = height + 60 - y.value;
-        const ms = Math.max(140, Math.min(230, (left / Math.max(e.velocityY, 1)) * 1000));
+        const ms = Math.max(220, Math.min(320, (left / Math.max(e.velocityY, 1)) * 1000));
         y.set(withTiming(height + 60, { duration: ms, easing: Easing.out(Easing.quad) }, () => scheduleOnRN(onClose)));
       } else {
         y.set(withSpring(0, { velocity: e.velocityY, damping: 26, stiffness: 320 }));
@@ -56,7 +56,7 @@ export function useSheetDrag(onClose: () => void): SheetDrag {
   });
 
   const close = () => {
-    y.set(withTiming(height + 60, { duration: 210, easing: Easing.out(Easing.cubic) }, () => scheduleOnRN(onClose)));
+    y.set(withTiming(height + 60, { duration: 300, easing: Easing.out(Easing.cubic) }, () => scheduleOnRN(onClose)));
   };
 
   return { y, gesture, close };

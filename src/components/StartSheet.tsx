@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getExercise, useExName } from '@/lib/exercise';
 import { startWorkout } from '@/lib/workout';
+import { openWorkout } from '@/lib/workoutSheet';
 import { useData } from '@/store/data';
 import { useTheme } from '@/theme';
 import { Backdrop, SheetGrab, SheetModal, SheetPanel, useSheetDrag } from './Backdrop';
@@ -39,7 +40,7 @@ function Body({ onClose }: { onClose: () => void }) {
   const go = (templateId: string | null) => {
     startWorkout(templateId);
     onClose();
-    router.push('/workout');
+    openWorkout();
   };
 
   return (

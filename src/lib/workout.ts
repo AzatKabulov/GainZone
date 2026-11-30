@@ -20,6 +20,7 @@ import { haptic } from './haptics';
 import { openMenu } from './menu';
 import { linkWithNext, normalizeSupersets, unlink } from './superset';
 import { skipRest, startRest, warmUpAudio } from './rest';
+import { openWorkout } from './workoutSheet';
 import {
   e1rm,
   exerciseRecords,
@@ -475,7 +476,11 @@ export function finishWorkout(): string | null {
  */
 export function startOrAsk(start: () => void, opts: { replace?: boolean } = {}) {
   const live = useActive.getState().workout;
-  const open = () => (opts.replace ? router.replace('/workout') : router.push('/workout'));
+  const open = () => {
+    // from a sheet on top of the tabs (replace): close it, then raise the workout
+    if (opts.replace) router.dismissAll();
+    openWorkout();
+  };
   const go = () => {
     start();
     open();

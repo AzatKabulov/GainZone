@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { InputAccessoryView, Keyboard, Platform, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { InputAccessoryView, Keyboard, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import Animated, { Easing, FadeInDown, LinearTransition, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { FadeInDown, LinearTransition, interpolate, useAnimatedStyle, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
@@ -29,10 +29,10 @@ import { addExercises, reorderExercises, completeFilledSets, untickedWithValues,
 import { useActive } from '@/store/active';
 import { useFx } from '@/store/fx';
 import { fonts, useTheme } from '@/theme';
-import { goBack } from '@/lib/nav';
+import { closeWorkout, closeWorkoutNow, unmountIfClosed, useWorkoutSheet, WORKOUT_H, WORKOUT_SPRING, workoutY } from '@/lib/workoutSheet';
 
 /** The live workout — its own full page. Back = minimise (the workout keeps running). */
-export default function WorkoutScreen() {
+export function WorkoutScreen() {
   const { c, accent, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const w = useActive((s) => s.workout);
@@ -68,49 +68,26 @@ export default function WorkoutScreen() {
     void ensureNotificationPermission();
   }, []);
 
-  const back = goBack;
 
-  // full-screen page that slides up, follows your finger when you drag the top bar down, and
-  // slides away (minimise: the workout keeps running)
-  const { height } = useWindowDimensions();
-  const y = useSharedValue(height);
-  useEffect(() => {
-    y.set(withSpring(0, { damping: 28, stiffness: 280, overshootClamping: true }));
-  }, [y]);
-  const minimise = () => {
-    haptic.light();
-    y.set(withTiming(height, { duration: 230, easing: Easing.out(Easing.cubic) }, () => scheduleOnRN(goBack)));
-  };
+  // drag the top bar down to minimise: the whole page follows the finger (the workout keeps running)
   const swipeDown = usePanGesture({
     activeOffsetY: [-10000, 5],
     failOffsetX: [-30, 30],
     onUpdate: (e) => {
       'worklet';
-      y.set(e.translationY < 0 ? e.translationY / 6 : e.translationY);
+      workoutY.set(e.translationY < 0 ? e.translationY / 6 : e.translationY);
     },
     onDeactivate: (e) => {
       'worklet';
-      if (y.value > 90 || e.velocityY > 600) {
-        const ms = Math.max(150, Math.min(240, ((height - y.value) / Math.max(e.velocityY, 1)) * 1000));
-        y.set(withTiming(height, { duration: ms, easing: Easing.out(Easing.quad) }, () => scheduleOnRN(goBack)));
+      if (workoutY.value > 90 || e.velocityY > 600) {
+        workoutY.set(withSpring(WORKOUT_H, { ...WORKOUT_SPRING, velocity: e.velocityY }, () => scheduleOnRN(unmountIfClosed)));
       } else {
-        y.set(withSpring(0, { velocity: e.velocityY, damping: 26, stiffness: 320 }));
+        workoutY.set(withSpring(0, { ...WORKOUT_SPRING, velocity: e.velocityY }));
       }
     },
   });
-  const slide = useAnimatedStyle(() => ({
-    transform: [{ translateY: y.value }],
-    borderTopLeftRadius: interpolate(y.value, [0, 40], [0, 24], 'clamp'),
-    borderTopRightRadius: interpolate(y.value, [0, 40], [0, 24], 'clamp'),
-  }));
 
-  if (!w) {
-    return (
-      <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top + 40 }}>
-        <Empty icon="barbell-outline" title="NO LIVE WORKOUT" action="BACK" onAction={back} />
-      </View>
-    );
-  }
+  if (!w) return null;
 
   const totals = workoutTotals(w.exercises);
   const elapsed = (now - Date.parse(w.started_at)) / 1000;
@@ -131,7 +108,6 @@ export default function WorkoutScreen() {
     if (chk.doneSets === 0 && typed === 0) {
       confirm('Nothing logged yet', 'Tick at least one set to save the workout.', 'Discard workout', () => {
         discardWorkout();
-        back();
       });
       return;
     }
@@ -140,7 +116,8 @@ export default function WorkoutScreen() {
       if (!id) return;
       haptic.celebrate();
       useFx.getState().celebrate({ kind: 'workout', kicker: 'WORKOUT LOGGED', title: 'DONE.' });
-      router.replace(`/finish/${id}`);
+      closeWorkoutNow();
+      router.push(`/finish/${id}`);
     };
     // empty unticked rows mean nothing — only ask when an unticked set has numbers in it
     if (chk.unfinished === 0 || untickedWithValues() === 0) return go();
@@ -154,16 +131,15 @@ export default function WorkoutScreen() {
   const discard = () =>
     confirm('Discard workout?', 'Everything in this session will be lost.', 'Discard', () => {
       discardWorkout();
-      back();
     });
 
   return (
-    <Animated.View style={[{ flex: 1, backgroundColor: c.bg, overflow: 'hidden' }, slide]}>
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
       {/* top bar — drag it down to minimise */}
       <GestureDetector gesture={swipeDown}>
       <View style={{ paddingTop: insets.top + 6, backgroundColor: c.bg, borderBottomWidth: 1, borderBottomColor: c.border }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 }}>
-          <Press tapHaptic scaleTo={0.9} onPress={minimise} hitSlop={8} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center' }}>
+          <Press tapHaptic scaleTo={0.9} onPress={() => closeWorkout()} hitSlop={8} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="chevron-down" size={22} color={c.text} />
           </Press>
           {editingName ? (
@@ -294,7 +270,7 @@ export default function WorkoutScreen() {
           </View>
         </InputAccessoryView>
       ) : null}
-    </Animated.View>
+    </View>
   );
 }
 
@@ -325,5 +301,27 @@ function Metric({ label, value, color, onPress }: { label: string; value: React.
     </Press>
   ) : (
     <View style={{ flex: 1 }}>{body}</View>
+  );
+}
+
+/** Hosts the workout page on top of the app (see lib/workoutSheet). */
+export function WorkoutOverlay() {
+  const { c } = useTheme();
+  const has = useActive((s) => !!s.workout);
+  const mounted = useWorkoutSheet((s) => s.mounted);
+  // finished or discarded while open: put it away at once
+  useEffect(() => {
+    if (!has && mounted) closeWorkoutNow();
+  }, [has, mounted]);
+  const slide = useAnimatedStyle(() => ({
+    transform: [{ translateY: workoutY.value }],
+    borderTopLeftRadius: interpolate(workoutY.value, [0, 40], [0, 24], 'clamp'),
+    borderTopRightRadius: interpolate(workoutY.value, [0, 40], [0, 24], 'clamp'),
+  }));
+  if (!mounted || !has) return null;
+  return (
+    <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: c.bg, overflow: 'hidden' }, slide]}>
+      <WorkoutScreen />
+    </Animated.View>
   );
 }
