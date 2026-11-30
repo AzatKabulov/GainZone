@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 
 import { BUILTIN_BY_ID, BUILTIN_EXERCISES, type ExerciseDef } from '@/data/exercises';
+import { EXERCISE_GIFS } from '@/data/exerciseGifs';
 import { EXERCISE_ILLUSTRATIONS } from '@/data/exerciseIllustrations';
 import { EXERCISE_IMAGES } from '@/data/exerciseImages';
 import { useData, type CustomExercise } from '@/store/data';
@@ -66,10 +67,20 @@ export function useExName() {
   return exName;
 }
 
-/** 3D thumbnail rendered from the anatomy model (null for custom exercises). */
-/** Small picture for lists: the drawn illustration when there is one, else the 3D muscle render. */
-export function exImage(id: string): number | null {
-  return EXERCISE_ILLUSTRATIONS[id]?.thumb ?? EXERCISE_IMAGES[id] ?? null;
+/** How a list thumbnail looks: our drawn illustration, a photo-style demo still, or a 3D muscle render. */
+export type ThumbKind = 'drawn' | 'demo' | 'render';
+
+/**
+ * Small picture for lists (null for custom exercises): the drawn illustration when there is one,
+ * else the still frame of the demo animation, else the 3D muscle render.
+ */
+export function exImage(id: string): { source: number; kind: ThumbKind } | null {
+  const drawn = EXERCISE_ILLUSTRATIONS[id]?.thumb;
+  if (drawn) return { source: drawn, kind: 'drawn' };
+  const demo = EXERCISE_GIFS[id]?.thumb;
+  if (demo) return { source: demo, kind: 'demo' };
+  const render = EXERCISE_IMAGES[id];
+  return render ? { source: render, kind: 'render' } : null;
 }
 
 /** Large drawn illustration of the movement (null until one exists for this exercise). */
@@ -77,10 +88,13 @@ export function exIllustration(id: string): number | null {
   return EXERCISE_ILLUSTRATIONS[id]?.full ?? null;
 }
 
-/** true when exImage() is a drawn illustration (light background) rather than a 3D render. */
-export function hasIllustration(id: string): boolean {
-  return !!EXERCISE_ILLUSTRATIONS[id];
+/** Animated demo (GIF, © Gym visual) of the movement, null when none matches this exercise. */
+export function exGif(id: string): number | null {
+  return EXERCISE_GIFS[id]?.gif ?? null;
 }
+
+/** Attribution that must accompany every Gym visual animation / thumbnail shown in the app. */
+export const MEDIA_CREDIT = '© Gym visual — gymvisual.com';
 
 export const LOG_COLS: Record<ExerciseDef['type'], [string, string]> = {
   weight_reps: ['KG', 'REPS'],

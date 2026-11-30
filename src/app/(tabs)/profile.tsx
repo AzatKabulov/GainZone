@@ -7,7 +7,7 @@ import { LineChart } from '@/components/charts';
 import { Stat } from '@/components/kit';
 import { BUILD } from '@/lib/build';
 import { Button, Card, IconBtn, Press, Screen, ScreenTitle, Section, TAB_BAR_SPACE, Txt } from '@/components/ui';
-import { getExercise, useExName } from '@/lib/exercise';
+import { getExercise, MEDIA_CREDIT, useExName } from '@/lib/exercise';
 import { bmi, metricsSorted, useProfile } from '@/lib/profile';
 import { e1rm, finishedWorkouts, fmtKg, fmtVolume, isWorking, weekStreak } from '@/lib/stats';
 import { useActive } from '@/store/active';
@@ -155,6 +155,9 @@ export default function ProfileScreen() {
         <Button label="FULL STATISTICS" icon="stats-chart" variant="outline" onPress={() => router.push('/stats')} style={{ marginTop: 22 }} />
         <Txt variant="label" color={c.textFaint} style={{ textAlign: 'center', marginTop: 18, fontSize: 9 }}>
           GAINZONE · BUILD {BUILD}
+        </Txt>
+        <Txt variant="label" color={c.textFaint} style={{ textAlign: 'center', marginTop: 6, fontSize: 9 }}>
+          EXERCISE ANIMATIONS {MEDIA_CREDIT.toUpperCase()}
         </Txt>
       </ScrollView>
     </Screen>
