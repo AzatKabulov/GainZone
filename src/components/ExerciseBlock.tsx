@@ -60,6 +60,8 @@ export const ExerciseBlock = memo(function ExerciseBlock({
   const workouts = useData((s) => s.workouts);
   const sessions = useMemo(() => exerciseSessions(finishedWorkouts(workouts), we.exercise_id, workoutId), [workouts, we.exercise_id, workoutId]);
   const prevs = useMemo(() => previousForSets(sessions[0] ?? null, we.sets), [sessions, we.sets]);
+  // no history for this exercise yet → no PREVIOUS column, the fields use the width instead
+  const showPrev = prevs.some(Boolean);
   const lastNote = useMemo(() => recentNotes(sessions, 1)[0], [sessions]);
   const pinned = pinnedNote(templateId, we.exercise_id);
   const cols = LOG_COLS[ex.type];
@@ -179,26 +181,23 @@ export const ExerciseBlock = memo(function ExerciseBlock({
         <Head w={W.set} center>
           SET
         </Head>
-        <Head flex>PREVIOUS</Head>
+        {showPrev ? <Head flex>PREVIOUS</Head> : null}
         {!single ? (
-          <View style={{ width: split ? W.kgSplit : W.kg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-            {ex.type === 'weight_reps' ? <Ionicons name="barbell" size={12} color={c.textDim} /> : null}
-            <Txt variant="label" style={{ fontSize: 10, letterSpacing: 1.2 }}>
-              {cols[0]}
-            </Txt>
-          </View>
+          <Head w={showPrev ? (split ? W.kgSplit : W.kg) : undefined} flex={!showPrev} center>
+            {cols[0]}
+          </Head>
         ) : null}
         {split ? (
           <>
-            <Head w={W.side} center>
+            <Head w={showPrev ? W.side : undefined} flex={!showPrev} center>
               L
             </Head>
-            <Head w={W.side} center>
+            <Head w={showPrev ? W.side : undefined} flex={!showPrev} center>
               R
             </Head>
           </>
         ) : (
-          <Head w={W.reps} center>
+          <Head w={showPrev ? W.reps : undefined} flex={!showPrev} center>
             {cols[1]}
           </Head>
         )}
@@ -212,7 +211,7 @@ export const ExerciseBlock = memo(function ExerciseBlock({
         return (
           <Animated.View key={s.id} entering={FadeIn.duration(220)} exiting={FadeOut.duration(160)} layout={LinearTransition.springify().damping(18)}>
             <SwipeDelete onDelete={() => removeSet(we.id, s.id)}>
-              <SetRow weId={we.id} s={s} label={label} prev={prevs[i]} ex={ex} split={split} />
+              <SetRow weId={we.id} s={s} label={label} prev={prevs[i]} ex={ex} split={split} showPrev={showPrev} />
             </SwipeDelete>
           </Animated.View>
         );
@@ -253,13 +252,13 @@ function prevText(p: SetEntry | null, ex: ExerciseDef): string {
   if (!p) return '—';
   if (ex.type === 'time') return `${p.time ?? 0}s`;
   if (ex.type === 'cardio') return `${p.time ?? 0}min · ${fmtKg(p.dist ?? 0)}km`;
-  if (ex.type === 'bw_reps') return p.weight ? `+${fmtKg(p.weight)}kg x ${fmtReps(p)}` : `${fmtReps(p)} reps`;
-  if (ex.type === 'assisted') return `-${fmtKg(p.weight)}kg x ${fmtReps(p)}`;
+  if (ex.type === 'bw_reps') return p.weight ? `+${fmtKg(p.weight)} × ${fmtReps(p)}` : `${fmtReps(p)} reps`;
+  if (ex.type === 'assisted') return `−${fmtKg(p.weight)} × ${fmtReps(p)}`;
   if (p.weight === null || p.weight === undefined) return `${fmtReps(p)} reps`;
-  return `${fmtKg(p.weight)}kg x ${fmtReps(p)}`;
+  return `${fmtKg(p.weight)} × ${fmtReps(p)}`;
 }
 
-const SetRow = memo(function SetRow({ weId, s, label, prev, ex, split }: { weId: string; s: SetEntry; label: string; prev: SetEntry | null; ex: ExerciseDef; split: boolean }) {
+const SetRow = memo(function SetRow({ weId, s, label, prev, ex, split, showPrev }: { weId: string; s: SetEntry; label: string; prev: SetEntry | null; ex: ExerciseDef; split: boolean; showPrev: boolean }) {
   const { c, accent } = useTheme();
   const single = ex.type === 'time';
   const isPR = !!s.pr?.length && s.done;
@@ -291,19 +290,21 @@ const SetRow = memo(function SetRow({ weId, s, label, prev, ex, split }: { weId:
       >
         {isPR ? <Ionicons name="trophy" size={17} color="#F5C542" /> : <Text style={{ fontFamily: fonts.semibold, fontSize: 17, color: typeColor }}>{label}</Text>}
       </Press>
-      <Press style={{ flex: 1, height: 40, justifyContent: 'center' }} onPress={usePrev} scaleTo={0.97}>
-        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: fonts.body, fontSize: 15.5, color: c.textFaint }}>
-          {prevText(prev, ex)}
-        </Text>
-      </Press>
-      {!single ? <NumField value={s[field1] as number | null} auto={!!s.auto} done={s.done} decimal width={split ? W.kgSplit : W.kg} onChange={(v) => updateSet(weId, s.id, { [field1]: v })} /> : null}
+      {showPrev ? (
+        <Press style={{ flex: 1, height: 40, justifyContent: 'center' }} onPress={usePrev} scaleTo={0.97}>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: fonts.body, fontSize: 14, color: c.textFaint }}>
+            {prevText(prev, ex)}
+          </Text>
+        </Press>
+      ) : null}
+      {!single ? <NumField value={s[field1] as number | null} auto={!!s.auto} done={s.done} decimal width={showPrev ? (split ? W.kgSplit : W.kg) : undefined} onChange={(v) => updateSet(weId, s.id, { [field1]: v })} /> : null}
       {split ? (
         <>
-          <NumField value={s.reps} auto={!!s.auto} done={s.done} width={W.side} onChange={(v) => updateSet(weId, s.id, { reps: v })} />
-          <NumField value={s.reps_r ?? null} auto={!!s.auto} done={s.done} width={W.side} onChange={(v) => updateSet(weId, s.id, { reps_r: v })} />
+          <NumField value={s.reps} auto={!!s.auto} done={s.done} width={showPrev ? W.side : undefined} onChange={(v) => updateSet(weId, s.id, { reps: v })} />
+          <NumField value={s.reps_r ?? null} auto={!!s.auto} done={s.done} width={showPrev ? W.side : undefined} onChange={(v) => updateSet(weId, s.id, { reps_r: v })} />
         </>
       ) : (
-        <NumField value={s[field2] as number | null} auto={!!s.auto} done={s.done} decimal={ex.type === 'cardio'} width={W.reps} onChange={(v) => updateSet(weId, s.id, { [field2]: v })} />
+        <NumField value={s[field2] as number | null} auto={!!s.auto} done={s.done} decimal={ex.type === 'cardio'} width={showPrev ? W.reps : undefined} onChange={(v) => updateSet(weId, s.id, { [field2]: v })} />
       )}
       <SetCheck done={s.done} onPress={() => toggleSet(weId, s.id)} />
     </View>
@@ -332,7 +333,7 @@ function SetCheck({ done, onPress }: { done: boolean; onPress: () => void }) {
   );
 }
 
-function NumField({ value, onChange, auto, done, decimal, width }: { value: number | null; onChange: (v: number | null) => void; auto: boolean; done: boolean; decimal?: boolean; width: number }) {
+function NumField({ value, onChange, auto, done, decimal, width }: { value: number | null; onChange: (v: number | null) => void; auto: boolean; done: boolean; decimal?: boolean; width?: number }) {
   const { c, accent, isDark } = useTheme();
   const [text, setText] = useState(value === null || value === undefined ? '' : fmtKg(value));
   const focused = useRef(false);
@@ -364,6 +365,7 @@ function NumField({ value, onChange, auto, done, decimal, width }: { value: numb
       placeholderTextColor={c.textFaint}
       style={{
         width,
+        flex: width === undefined ? 1 : undefined,
         height: 40,
         borderRadius: 10,
         borderWidth: done ? 0 : 1,

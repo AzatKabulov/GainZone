@@ -143,7 +143,7 @@ export default function SettingsScreen() {
         <View>
           <Section label="TRAINING" style={{ marginBottom: 12 }} />
           <View style={{ gap: 8 }}>
-            <Row icon="calendar-outline" title="Year calendar" sub="Every day you trained, all year">
+            <Row icon="calendar-outline" title="Year calendar">
               <Press
                 tapHaptic
                 onPress={() => router.push('/year')}
@@ -152,7 +152,7 @@ export default function SettingsScreen() {
                 <Text style={{ fontFamily: fonts.mono, fontSize: 11, letterSpacing: 1, color: c.text }}>OPEN</Text>
               </Press>
             </Row>
-            <Row icon="timer-outline" title="Default rest" sub="For new exercises without their own timer">
+            <Row icon="timer-outline" title="Default rest timer">
               <Press
                 tapHaptic
                 onPress={() => openMenu('Default rest', REST_PRESETS.filter(Boolean).map((s) => ({ label: fmtRest(s), onPress: () => settings.set({ defaultRest: s }) })))}
@@ -161,10 +161,10 @@ export default function SettingsScreen() {
                 <Text style={{ fontFamily: fonts.mono, fontSize: 12, color: c.text }}>{fmtRest(settings.defaultRest)}</Text>
               </Press>
             </Row>
-            <Row icon="volume-high-outline" title="Rest timer sound" sub="Chime when rest is over — even on silent">
+            <Row icon="volume-high-outline" title="Timer sound">
               <Toggle value={settings.sound} onChange={(v) => settings.set({ sound: v })} />
             </Row>
-            <Row icon="notifications-outline" title="Notifications" sub="Rest alerts while the phone is locked">
+            <Row icon="notifications-outline" title="Notifications">
               <Press
                 tapHaptic
                 onPress={async () => {
@@ -176,13 +176,13 @@ export default function SettingsScreen() {
                 <Text style={{ fontFamily: fonts.mono, fontSize: 11, letterSpacing: 1, color: c.text }}>CHECK</Text>
               </Press>
             </Row>
-            <Row icon="copy-outline" title="Prefill last values" sub="Fields start with what you did last time">
+            <Row icon="copy-outline" title="Prefill last values">
               <Toggle value={settings.prefill} onChange={(v) => settings.set({ prefill: v })} />
             </Row>
-            <Row icon="sunny-outline" title="Keep screen on" sub="During a workout">
+            <Row icon="sunny-outline" title="Keep screen on">
               <Toggle value={settings.keepAwake} onChange={(v) => settings.set({ keepAwake: v })} />
             </Row>
-            <Row icon="pulse" title="Vibration" sub="Buzz on sets, PRs and timers">
+            <Row icon="pulse" title="Vibration">
               <Toggle
                 value={settings.haptics}
                 onChange={(v) => {

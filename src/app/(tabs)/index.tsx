@@ -17,7 +17,6 @@ import { duplicateTemplate, startOrAsk, startWorkout } from '@/lib/workout';
 import { useActive } from '@/store/active';
 import { useData, type Template } from '@/store/data';
 import { useFx } from '@/store/fx';
-import { useSettings } from '@/store/settings';
 import { useTheme } from '@/theme';
 
 export default function TrainScreen() {
@@ -26,7 +25,6 @@ export default function TrainScreen() {
   const workouts = useData((s) => s.workouts);
   const profile = useData((s) => Object.values(s.profile).find((p) => !p.deleted));
   const live = useActive((s) => s.workout);
-  const name = useSettings((s) => s.name);
 
   const list = useMemo(
     () => Object.values(templates).filter((t) => !t.deleted).sort((a, b) => a.sort_order - b.sort_order),
@@ -46,7 +44,6 @@ export default function TrainScreen() {
     <Screen>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: TAB_BAR_SPACE + (live ? 70 : 0) }} showsVerticalScrollIndicator={false}>
         <ScreenTitle
-          kicker={`${relativeLabel(todayKey())}${name ? ` · ${name.toUpperCase()}` : ''}`}
           title="TRAIN"
           right={
             <>
