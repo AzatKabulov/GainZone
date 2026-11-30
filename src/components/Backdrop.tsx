@@ -30,29 +30,33 @@ export function useSheetDrag(onClose: () => void): SheetDrag {
 
   // slide in
   useEffect(() => {
-    y.set(withTiming(0, { duration: 300, easing: Easing.out(Easing.cubic) }));
+    y.set(withSpring(0, { damping: 28, stiffness: 300, overshootClamping: true }));
   }, [y]);
 
   const gesture = usePanGesture({
-    // down only, and let sideways drags through
-    activeOffsetY: [-10000, 8],
+    // grabs after 4 px, down only; sideways drags are let through
+    activeOffsetY: [-10000, 4],
     failOffsetX: [-30, 30],
     onUpdate: (e) => {
       'worklet';
-      y.set(Math.max(0, e.translationY));
+      // pulling up is a rubber band, down follows the finger 1:1
+      y.set(e.translationY < 0 ? e.translationY / 6 : e.translationY);
     },
     onDeactivate: (e) => {
       'worklet';
-      if (y.value > 90 || e.velocityY > 900) {
-        y.set(withTiming(height, { duration: 200, easing: Easing.out(Easing.cubic) }, () => scheduleOnRN(onClose)));
+      if (y.value > 70 || e.velocityY > 550) {
+        // carry on with the speed of the finger (140–230 ms)
+        const left = height + 60 - y.value;
+        const ms = Math.max(140, Math.min(230, (left / Math.max(e.velocityY, 1)) * 1000));
+        y.set(withTiming(height + 60, { duration: ms, easing: Easing.out(Easing.quad) }, () => scheduleOnRN(onClose)));
       } else {
-        y.set(withSpring(0, { damping: 22, stiffness: 300 }));
+        y.set(withSpring(0, { velocity: e.velocityY, damping: 26, stiffness: 320 }));
       }
     },
   });
 
   const close = () => {
-    y.set(withTiming(height, { duration: 220, easing: Easing.in(Easing.cubic) }, () => scheduleOnRN(onClose)));
+    y.set(withTiming(height + 60, { duration: 210, easing: Easing.out(Easing.cubic) }, () => scheduleOnRN(onClose)));
   };
 
   return { y, gesture, close };

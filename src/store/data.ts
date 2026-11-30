@@ -74,6 +74,8 @@ export interface WorkoutExercise {
 }
 
 export interface TemplateSet {
+  /** stable key for list animations (older routines get one when opened) */
+  id?: string;
   type: SetType;
   weight: number | null;
   reps: number | null;
