@@ -1,9 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { useState } from 'react';
-import { Modal, Platform, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, FadeOutDown } from 'react-native-reanimated';
+import { Modal, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
+import Animated, { Easing, Extrapolation, FadeIn, FadeInDown, FadeOutDown, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { exName, getExercise } from '@/lib/exercise';
 import { adjustRest, skipRest } from '@/lib/rest';
@@ -96,7 +98,9 @@ export function RestDock() {
         </Press>
       </Animated.View>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpenId(null)}>
-        <RestFull left={left} progress={progress} total={rest.total} next={next} onClose={() => setOpenId(null)} />
+        <GestureHandlerRootView style={{ flex: 1 }}>
+          <RestFull left={left} progress={progress} total={rest.total} next={next} onClose={() => setOpenId(null)} />
+        </GestureHandlerRootView>
       </Modal>
     </>
   );
@@ -105,7 +109,32 @@ export function RestDock() {
 function RestFull({ left, progress, total, next, onClose }: { left: number; progress: number; total: number; next: ReturnType<typeof useNextSet>; onClose: () => void }) {
   const { c, accent, isDark } = useTheme();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  // swipe down anywhere to put the timer away (the rest keeps running in the dock)
+  const y = useSharedValue(0);
+  const swipe = usePanGesture({
+    activeOffsetY: [-10000, 10],
+    failOffsetX: [-30, 30],
+    onUpdate: (e) => {
+      'worklet';
+      y.value = Math.max(0, e.translationY);
+    },
+    onDeactivate: (e) => {
+      'worklet';
+      if (y.value > 110 || e.velocityY > 900) {
+        y.value = withTiming(height, { duration: 220, easing: Easing.out(Easing.cubic) }, () => scheduleOnRN(onClose));
+      } else {
+        y.value = withSpring(0, { damping: 22, stiffness: 300 });
+      }
+    },
+  });
+  const dragStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: y.value }],
+    opacity: interpolate(y.value, [0, height * 0.5], [1, 0.25], Extrapolation.CLAMP),
+  }));
   return (
+    <GestureDetector gesture={swipe}>
+    <Animated.View style={[{ flex: 1 }, dragStyle]}>
     <Animated.View entering={FadeIn.duration(220)} style={{ flex: 1 }}>
       {Platform.OS === 'ios' ? <BlurView intensity={50} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} /> : null}
       <View style={[StyleSheet.absoluteFill, { backgroundColor: isDark ? 'rgba(5,5,6,0.9)' : 'rgba(241,238,231,0.94)' }]} />
@@ -155,6 +184,8 @@ function RestFull({ left, progress, total, next, onClose }: { left: number; prog
         </View>
       </View>
     </Animated.View>
+    </Animated.View>
+    </GestureDetector>
   );
 }
 

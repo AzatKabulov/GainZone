@@ -2,8 +2,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { InputAccessoryView, Keyboard, Platform, ScrollView, Text, TextInput, View } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { Body3D } from '@/components/Body3D';
 import { DurationSheet } from '@/components/DurationSheet';
@@ -67,6 +69,15 @@ export default function WorkoutScreen() {
   }, []);
 
   const back = goBack;
+  // swipe down on the top bar to minimise (the workout keeps running)
+  const swipeDown = usePanGesture({
+    activeOffsetY: [-10000, 12],
+    failOffsetX: [-30, 30],
+    onDeactivate: (e) => {
+      'worklet';
+      if (e.translationY > 70 || e.velocityY > 800) scheduleOnRN(goBack);
+    },
+  });
 
   if (!w) {
     return (
@@ -123,7 +134,8 @@ export default function WorkoutScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      {/* top bar */}
+      {/* top bar — swipe it down to minimise */}
+      <GestureDetector gesture={swipeDown}>
       <View style={{ paddingTop: insets.top + 6, backgroundColor: c.bg, borderBottomWidth: 1, borderBottomColor: c.border }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 }}>
           <Press tapHaptic scaleTo={0.9} onPress={back} hitSlop={8} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center' }}>
@@ -161,6 +173,7 @@ export default function WorkoutScreen() {
           </View>
         </View>
       </View>
+      </GestureDetector>
 
       <ScrollView
         automaticallyAdjustKeyboardInsets
