@@ -47,6 +47,7 @@ export default function TrainScreen() {
           title="TRAIN"
           right={
             <>
+              <IconBtn icon="calendar-outline" onPress={() => router.push('/year')} />
               <IconBtn icon="stats-chart-outline" onPress={() => router.push('/stats')} />
               <IconBtn icon="add" accentFill onPress={() => router.push('/routine/new')} />
             </>

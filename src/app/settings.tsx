@@ -143,15 +143,6 @@ export default function SettingsScreen() {
         <View>
           <Section label="TRAINING" style={{ marginBottom: 12 }} />
           <View style={{ gap: 8 }}>
-            <Row icon="calendar-outline" title="Year calendar">
-              <Press
-                tapHaptic
-                onPress={() => router.push('/year')}
-                style={{ height: 34, paddingHorizontal: 12, borderRadius: 9, backgroundColor: c.surface2, borderWidth: 1, borderColor: c.border, justifyContent: 'center' }}
-              >
-                <Text style={{ fontFamily: fonts.mono, fontSize: 11, letterSpacing: 1, color: c.text }}>OPEN</Text>
-              </Press>
-            </Row>
             <Row icon="timer-outline" title="Default rest timer">
               <Press
                 tapHaptic

@@ -127,15 +127,6 @@ export function ActivityCalendar({ list, goal }: { list: Workout[]; goal: number
           <Press tapHaptic hitSlop={8} disabled={month >= thisMonth} onPress={() => go(1)} style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center', opacity: month >= thisMonth ? 0.3 : 1 }}>
             <Ionicons name="chevron-forward" size={18} color={c.text} />
           </Press>
-          <Press
-            tapHaptic
-            scaleTo={0.94}
-            onPress={() => router.push('/year')}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: 28, paddingHorizontal: 10, borderRadius: 9, backgroundColor: alpha(accent, 0.12), borderWidth: 1, borderColor: alpha(accent, 0.35) }}
-          >
-            <Ionicons name="grid-outline" size={12} color={accent} />
-            <Text style={{ fontFamily: fonts.mono, fontSize: 10, letterSpacing: 1.2, color: accent }}>YEAR</Text>
-          </Press>
         </View>
 
         <GestureDetector gesture={swipe}>
