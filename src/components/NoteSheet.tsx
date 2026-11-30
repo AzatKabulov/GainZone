@@ -1,7 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Switch, Text, TextInput, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import { KeyboardAvoidingView, Platform, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 
@@ -11,15 +10,15 @@ import { setExerciseNote } from '@/lib/workout';
 import { useActive } from '@/store/active';
 import { useData } from '@/store/data';
 import { fonts, useTheme } from '@/theme';
-import { Backdrop, SHEET_IN } from './Backdrop';
+import { Backdrop, SheetGrab, SheetModal, SheetPanel, useSheetDrag } from './Backdrop';
 import { Button, Txt } from './ui';
 
 /** Small bottom sheet for an exercise note: today's note, pin to routine, last 3 notes. */
 export function NoteSheet({ weId, onClose }: { weId: string | null; onClose: () => void }) {
   return (
-    <Modal visible={!!weId} transparent animationType="none" onRequestClose={onClose}>
+    <SheetModal visible={!!weId} onClose={onClose}>
       {weId ? <Body weId={weId} onClose={onClose} /> : null}
-    </Modal>
+    </SheetModal>
   );
 }
 
@@ -37,8 +36,6 @@ function Body({ weId, onClose }: { weId: string; onClose: () => void }) {
     () => (we ? recentNotes(exerciseSessions(finishedWorkouts(workouts), we.exercise_id, w?.id), 3) : []),
     [workouts, we, w?.id],
   );
-  if (!we) return null;
-
   const save = () => {
     setExerciseNote(weId, text.trim());
     if (tpl && tplEx) {
@@ -51,18 +48,23 @@ function Body({ weId, onClose }: { weId: string; onClose: () => void }) {
     }
     onClose();
   };
+  // swiping the sheet away saves the note, just like tapping outside
+  const drag = useSheetDrag(save);
+  if (!we) return null;
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end' }}>
-      <Backdrop onPress={save} />
-      <Animated.View entering={SHEET_IN} style={{ backgroundColor: c.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, borderColor: c.border, padding: 20, paddingBottom: insets.bottom + 16 }}>
-        <View style={{ alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: c.borderStrong, marginTop: -8, marginBottom: 14 }} />
-        <Txt variant="label" color={accent}>
-          NOTE
-        </Txt>
-        <Txt variant="h2" numberOfLines={1} style={{ marginTop: 4 }}>
-          {exName(getExercise(we.exercise_id)).toUpperCase()}
-        </Txt>
+      <Backdrop onPress={drag.close} drag={drag} />
+      <SheetPanel drag={drag} style={{ backgroundColor: c.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, borderColor: c.border, padding: 20, paddingBottom: insets.bottom + 16 }}>
+        <SheetGrab drag={drag} style={{ marginHorizontal: -20, marginTop: -20, paddingHorizontal: 20, paddingTop: 12 }}>
+          <View style={{ alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: c.borderStrong, marginBottom: 14 }} />
+          <Txt variant="label" color={accent}>
+            NOTE
+          </Txt>
+          <Txt variant="h2" numberOfLines={1} style={{ marginTop: 4 }}>
+            {exName(getExercise(we.exercise_id)).toUpperCase()}
+          </Txt>
+        </SheetGrab>
         <TextInput
           value={text}
           onChangeText={setText}
@@ -95,7 +97,7 @@ function Body({ weId, onClose }: { weId: string; onClose: () => void }) {
           </View>
         ) : null}
         <Button label="DONE" small onPress={save} style={{ marginTop: 18 }} />
-      </Animated.View>
+      </SheetPanel>
     </KeyboardAvoidingView>
   );
 }

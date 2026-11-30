@@ -1,24 +1,23 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
-import { Modal, ScrollView, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getExercise, useExName } from '@/lib/exercise';
 import { startWorkout } from '@/lib/workout';
 import { useData } from '@/store/data';
 import { useTheme } from '@/theme';
-import { Backdrop, SHEET_IN } from './Backdrop';
+import { Backdrop, SheetGrab, SheetModal, SheetPanel, useSheetDrag } from './Backdrop';
 import { ExerciseThumb } from './kit';
 import { Button, Press, Txt } from './ui';
 
 /** Bottom sheet behind the tab bar's WORKOUT button: empty workout or one of the routines. */
 export function StartSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   return (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
+    <SheetModal visible={visible} onClose={onClose}>
       {visible ? <Body onClose={onClose} /> : null}
-    </Modal>
+    </SheetModal>
   );
 }
 
@@ -26,6 +25,7 @@ function Body({ onClose }: { onClose: () => void }) {
   const { c, accent, onAccent } = useTheme();
   const insets = useSafeAreaInsets();
   const exName = useExName();
+  const drag = useSheetDrag(onClose);
   const templates = useData((s) => s.templates);
   const list = useMemo(
     () =>
@@ -44,8 +44,9 @@ function Body({ onClose }: { onClose: () => void }) {
 
   return (
     <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-      <Backdrop onPress={onClose} />
-      <Animated.View entering={SHEET_IN}
+      <Backdrop onPress={drag.close} drag={drag} />
+      <SheetPanel
+        drag={drag}
         style={{
           maxHeight: '78%',
           backgroundColor: c.surface,
@@ -57,14 +58,18 @@ function Body({ onClose }: { onClose: () => void }) {
           paddingBottom: insets.bottom + 12,
         }}
       >
-        <View style={{ alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: c.borderStrong, marginBottom: 14 }} />
+        <SheetGrab drag={drag} style={{ marginTop: -12, paddingTop: 12 }}>
+          <View style={{ alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: c.borderStrong, marginBottom: 14 }} />
+          <View style={{ paddingHorizontal: 20 }}>
+            <Txt variant="label" color={accent}>
+              LET&apos;S GO
+            </Txt>
+            <Txt variant="h1" style={{ marginTop: 4 }}>
+              START WORKOUT
+            </Txt>
+          </View>
+        </SheetGrab>
         <View style={{ paddingHorizontal: 20 }}>
-          <Txt variant="label" color={accent}>
-            LET&apos;S GO
-          </Txt>
-          <Txt variant="h1" style={{ marginTop: 4 }}>
-            START WORKOUT
-          </Txt>
           <Button label="EMPTY WORKOUT" icon="flash" onPress={() => go(null)} style={{ marginTop: 16 }} />
           {list.length ? (
             <Txt variant="label" style={{ marginTop: 22, marginBottom: 10 }}>
@@ -111,7 +116,7 @@ function Body({ onClose }: { onClose: () => void }) {
             style={{ marginTop: 6 }}
           />
         </ScrollView>
-      </Animated.View>
+      </SheetPanel>
     </View>
   );
 }
