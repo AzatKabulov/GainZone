@@ -210,7 +210,7 @@ export const ExerciseBlock = memo(function ExerciseBlock({
         const label = s.type === 'normal' ? String(++workIdx) : SET_LABEL[s.type];
         return (
           <Animated.View key={s.id} entering={FadeIn.duration(220)} exiting={FadeOut.duration(160)} layout={LinearTransition.springify().damping(18)}>
-            <SwipeDelete onDelete={() => removeSet(we.id, s.id)}>
+            <SwipeDelete inset={5} onDelete={() => removeSet(we.id, s.id)}>
               <SetRow weId={we.id} s={s} label={label} prev={prevs[i]} ex={ex} split={split} showPrev={showPrev} />
             </SwipeDelete>
           </Animated.View>

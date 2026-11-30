@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, LinearTransition } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { fmtRest, REST_PRESETS } from '@/components/ExerciseBlock';
@@ -23,13 +23,15 @@ import { useFx } from '@/store/fx';
 import { alpha, fonts, useTheme } from '@/theme';
 import { goBack } from '@/lib/nav';
 
+const withSetIds = (t: TemplateExercise): TemplateExercise => ({ ...t, sets: t.sets.map((s) => (s.id ? s : { ...s, id: uuid() })) });
+
 export default function RoutineEditor() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const existing = useData((s) => (id && id !== 'new' ? s.templates[id] : undefined));
   const [name, setName] = useState(existing?.name ?? '');
-  const [items, setItems] = useState<TemplateExercise[]>(existing?.exercises ?? []);
+  const [items, setItems] = useState<TemplateExercise[]>(() => (existing?.exercises ?? []).map(withSetIds));
   const supers = supersetInfo(items);
   const isNew = !existing;
 
@@ -48,7 +50,7 @@ export default function RoutineEditor() {
               rest: ex.rest,
               note: '',
               split: !!ex.uni,
-              sets: [0, 1, 2].map((): TemplateSet => ({ type: 'normal', weight: null, reps: null, reps_r: null })),
+              sets: [0, 1, 2].map((): TemplateSet => ({ id: uuid(), type: 'normal', weight: null, reps: null, reps_r: null })),
             };
           }),
         ]),
@@ -244,8 +246,8 @@ function RoutineExercise({
         const warm = s.type === 'warmup';
         if (!warm) n++;
         return (
-          <Animated.View key={k} entering={FadeIn.duration(200)}>
-           <SwipeDelete onDelete={() => onChange((x) => ({ ...x, sets: x.sets.filter((_, j) => j !== k) }))}>
+          <Animated.View key={s.id ?? k} entering={FadeIn.duration(200)} exiting={FadeOut.duration(150)} layout={LinearTransition.springify().damping(20)}>
+           <SwipeDelete inset={4} onDelete={() => onChange((x) => ({ ...x, sets: x.sets.filter((_, j) => j !== k) }))}>
            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4, backgroundColor: c.surface }}>
             <Press
               onPress={() => setSet(k, { type: warm ? 'normal' : 'warmup' })}
@@ -274,7 +276,7 @@ function RoutineExercise({
       })}
       <Press
         tapHaptic
-        onPress={() => onChange((x) => ({ ...x, sets: [...x.sets, { ...(x.sets[x.sets.length - 1] ?? { weight: null, reps: null, reps_r: null }), type: 'normal' }] }))}
+        onPress={() => onChange((x) => ({ ...x, sets: [...x.sets, { ...(x.sets[x.sets.length - 1] ?? { weight: null, reps: null, reps_r: null }), id: uuid(), type: 'normal' }] }))}
         style={{ marginTop: 8, height: 38, borderRadius: 10, backgroundColor: c.surface2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}
       >
         <Ionicons name="add" size={16} color={c.textDim} />

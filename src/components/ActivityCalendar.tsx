@@ -1,8 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
-import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
+import { Text, useWindowDimensions, View } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import Animated, { Easing, FadeIn, LinearTransition, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { GROUP_NAME, type GroupId, type MuscleId, MUSCLES } from '@/data/muscles';
 import { addDays, dateKey, dayNum, diffDays, monthLong, relativeLabel, startOfWeek, todayKey } from '@/lib/date';
@@ -70,11 +72,44 @@ export function ActivityCalendar({ list, goal }: { list: Workout[]; goal: number
   const go = (n: number) => {
     const next = shiftMonth(month, n);
     if (next > thisMonth) return;
+    haptic.tap();
     setMonth(next);
     // jump to the latest training day of that month so the details below are never empty by accident
     const trained = Object.keys(byDay).filter((k) => k.startsWith(next)).sort();
     setDay(next === thisMonth ? today : (trained[trained.length - 1] ?? null));
   };
+
+  // swipe the grid sideways: previous month / next month (never into the future)
+  const { width } = useWindowDimensions();
+  const x = useSharedValue(0);
+  const canNext = month < thisMonth;
+  const swipe = usePanGesture({
+    activeOffsetX: [-14, 14],
+    failOffsetY: [-14, 14],
+    onUpdate: (e) => {
+      'worklet';
+      x.set(e.translationX > 0 || canNext ? e.translationX : e.translationX / 5);
+    },
+    onDeactivate: (e) => {
+      'worklet';
+      const dir = e.translationX < -50 || e.velocityX < -500 ? 1 : e.translationX > 50 || e.velocityX > 500 ? -1 : 0;
+      if (dir === 0 || (dir === 1 && !canNext)) {
+        x.set(withSpring(0, { damping: 24, stiffness: 320 }));
+        return;
+      }
+      x.set(
+        withTiming(-dir * width * 0.5, { duration: 110, easing: Easing.in(Easing.quad) }, () => {
+          scheduleOnRN(go, dir);
+          x.set(dir * width * 0.5);
+          x.set(withTiming(0, { duration: 200, easing: Easing.out(Easing.cubic) }));
+        }),
+      );
+    },
+  });
+  const slide = useAnimatedStyle(() => ({
+    transform: [{ translateX: x.value }],
+    opacity: interpolate(Math.abs(x.value), [0, width * 0.5], [1, 0.15]),
+  }));
 
   return (
     <Animated.View layout={LinearTransition.springify().damping(20)}>
@@ -103,7 +138,9 @@ export function ActivityCalendar({ list, goal }: { list: Workout[]; goal: number
           </Press>
         </View>
 
-        <View style={{ flexDirection: 'row', gap: 5, marginTop: 12, marginBottom: 6 }}>
+        <GestureDetector gesture={swipe}>
+        <Animated.View style={slide}>
+        <View style={{ flexDirection: 'row', gap: 4, marginTop: 10, marginBottom: 4 }}>
           {DOW.map((d, i) => (
             <Text key={i} style={{ flex: 1, textAlign: 'center', fontFamily: fonts.mono, fontSize: 9, letterSpacing: 1.2, color: c.textFaint }}>
               {d}
@@ -111,11 +148,11 @@ export function ActivityCalendar({ list, goal }: { list: Workout[]; goal: number
           ))}
         </View>
 
-        <View style={{ gap: 5 }}>
+        <View style={{ gap: 4 }}>
           {rows.map((row, ri) => (
-            <View key={ri} style={{ flexDirection: 'row', gap: 5 }}>
+            <View key={ri} style={{ flexDirection: 'row', gap: 4 }}>
               {row.map((k, i) => {
-                if (!k) return <View key={`p${i}`} style={{ flex: 1, height: 48 }} />;
+                if (!k) return <View key={`p${i}`} style={{ flex: 1, height: 40 }} />;
                 const ws = byDay[k] ?? [];
                 const vol = ws.reduce((a, w) => a + w.volume, 0);
                 const t = ws.length ? 0.45 + 0.55 * Math.min(1, vol / maxVol) : 0;
@@ -135,7 +172,7 @@ export function ActivityCalendar({ list, goal }: { list: Workout[]; goal: number
                     }}
                     style={{
                       flex: 1,
-                      height: 48,
+                      height: 40,
                       borderRadius: 10,
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -145,13 +182,13 @@ export function ActivityCalendar({ list, goal }: { list: Workout[]; goal: number
                       opacity: future ? 0.3 : 1,
                     }}
                   >
-                    <Text style={{ fontFamily: fonts.semibold, fontSize: 14, color: fg }}>{dayNum(k)}</Text>
+                    <Text style={{ fontFamily: fonts.semibold, fontSize: 13, lineHeight: 16, color: fg }}>{dayNum(k)}</Text>
                     {ws.length ? (
                       <Text
                         numberOfLines={1}
                         adjustsFontSizeToFit
                         minimumFontScale={0.6}
-                        style={{ fontFamily: fonts.mono, fontSize: 8, letterSpacing: 0.3, color: fg, marginTop: 1, maxWidth: '92%' }}
+                        style={{ fontFamily: fonts.mono, fontSize: 7, letterSpacing: 0.2, color: fg, maxWidth: '92%' }}
                       >
                         {workoutLabel(ws[0].name)}
                         {ws.length > 1 ? `+${ws.length - 1}` : ''}
@@ -163,8 +200,10 @@ export function ActivityCalendar({ list, goal }: { list: Workout[]; goal: number
             </View>
           ))}
         </View>
+        </Animated.View>
+        </GestureDetector>
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
           <Txt variant="label" color={c.textFaint} style={{ flex: 1 }}>
             {monthCount} WORKOUT{monthCount === 1 ? '' : 'S'}
             {monthDays.length !== monthCount ? ` · ${monthDays.length} DAYS` : ''}
