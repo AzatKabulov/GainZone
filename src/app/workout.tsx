@@ -5,22 +5,19 @@ import { InputAccessoryView, Keyboard, Platform, ScrollView, Text, TextInput, Vi
 import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Body3D } from '@/components/Body3D';
 import { DurationSheet } from '@/components/DurationSheet';
 import { ExerciseBlock, KB_ACCESSORY } from '@/components/ExerciseBlock';
-import { mix, useBodyPalette } from '@/components/kit';
 import { NoteSheet } from '@/components/NoteSheet';
 import { PlateSheet } from '@/components/PlateSheet';
 import { RestSheet } from '@/components/RestSheet';
 import { RestDock } from '@/components/RestTimer';
-import { MUSCLE_IDS, type MuscleId } from '@/data/muscles';
 import { exName, getExercise } from '@/lib/exercise';
 import { Button, Empty, Press, Txt } from '@/components/ui';
 import { haptic } from '@/lib/haptics';
 import { confirm, openMenu } from '@/lib/menu';
 import { setPickHandler } from '@/lib/pick';
 import { ensureNotificationPermission, startRest } from '@/lib/rest';
-import { addExerciseToMuscles, emptyMuscleStats, fmtDur, fmtElapsed, fmtVolume, workoutTotals } from '@/lib/stats';
+import { fmtDur, fmtElapsed, fmtVolume, workoutTotals } from '@/lib/stats';
 import { supersetInfo } from '@/lib/superset';
 import { useNow } from '@/lib/useNow';
 import { addExercises, completeFilledSets, untickedWithValues, discardWorkout, filledUnticked, finishCheck, finishWorkout, renameWorkout, setExerciseRest, setLiveDuration } from '@/lib/workout';
@@ -44,20 +41,6 @@ export default function WorkoutScreen() {
   const [durOpen, setDurOpen] = useState(false);
   const [durSeconds, setDurSeconds] = useState(0);
   const [plateKg, setPlateKg] = useState<number | null>(null);
-  const palette = useBodyPalette();
-  // muscles worked so far (only changes when a set is ticked) → stable key for the mini figure
-  const st = emptyMuscleStats();
-  for (const we of w?.exercises ?? []) addExerciseToMuscles(st, we, '');
-  const workedKey = MUSCLE_IDS.map((m) => (st[m].sets >= 1 ? 2 : st[m].sets > 0 ? 1 : 0)).join('');
-  const worked = useMemo(() => {
-    const out: Partial<Record<MuscleId, string>> = {};
-    MUSCLE_IDS.forEach((m, i) => {
-      if (workedKey[i] === '2') out[m] = accent;
-      else if (workedKey[i] === '1') out[m] = mix(palette.idle, accent, 0.5);
-    });
-    return out;
-  }, [workedKey, accent, palette.idle]);
-
   // superset look per exercise; keyed by the group ids so blocks keep their memo while the clock ticks
   const superKey = (w?.exercises ?? []).map((e) => e.superset ?? '').join('|');
   const supers = useMemo(() => supersetInfo(superKey.split('|').map((x) => ({ superset: x || null }))), [superKey]);
@@ -156,9 +139,6 @@ export default function WorkoutScreen() {
           <Metric label="DURATION" value={<LiveElapsed since={w.started_at} />} color={accent} onPress={openDuration} />
           <Metric label="VOLUME" value={`${fmtVolume(totals.volume)} kg`} />
           <Metric label="SETS" value={String(totals.sets)} />
-          <View style={{ width: 84, height: 70 }}>
-            <Body3D colors={worked} palette={palette} ring={accent} background={c.bg} dual interactive={false} style={{ flex: 1 }} />
-          </View>
         </View>
       </View>
 

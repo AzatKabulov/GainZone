@@ -1,20 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Body3D } from '@/components/Body3D';
 import { DurationSheet } from '@/components/DurationSheet';
 import { FxHost } from '@/components/FxHost';
-import { ExerciseThumb, FieldLabel, heatColors, SheetHeader, Stat, useBodyPalette } from '@/components/kit';
+import { ExerciseThumb, FieldLabel, SheetHeader, Stat } from '@/components/kit';
 import { Button, Card, Empty, Input, Press, Section, Txt } from '@/components/ui';
-import { MUSCLE_IDS, type MuscleId } from '@/data/muscles';
 import { dateKey, relativeLabel } from '@/lib/date';
 import { getExercise, useExName } from '@/lib/exercise';
 import { haptic } from '@/lib/haptics';
 import { confirm } from '@/lib/menu';
-import { addExerciseToMuscles, emptyMuscleStats, FEELINGS, fmtDur, fmtKg, fmtSetValue, fmtVolume, workoutTotals } from '@/lib/stats';
+import { FEELINGS, fmtDur, fmtKg, fmtSetValue, fmtVolume, workoutTotals } from '@/lib/stats';
 import { blankLoggedExercise, setSavedDuration, startOrAsk, startWorkoutFrom, templateFromExercises } from '@/lib/workout';
 import { setPickHandler } from '@/lib/pick';
 import { shareWorkout } from '@/lib/share';
@@ -25,9 +23,7 @@ import { goBack } from '@/lib/nav';
 
 export default function SessionScreen() {
   const { id, log } = useLocalSearchParams<{ id: string; log?: string }>();
-  const { c, accent, isDark } = useTheme();
-  const palette = useBodyPalette();
-  const [scrollOn, setScrollOn] = useState(true);
+  const { c, accent } = useTheme();
   const [durOpen, setDurOpen] = useState(false);
   const insets = useSafeAreaInsets();
   const w = useData((s) => s.workouts[id]);
@@ -37,19 +33,6 @@ export default function SessionScreen() {
   const [draft, setDraft] = useState<WorkoutExercise[] | null>(logging ? [] : null);
   const [name, setName] = useState(w?.name ?? '');
   const [note, setNote] = useState(w?.note ?? '');
-
-  const colors = useMemo(() => {
-    const out: Partial<Record<MuscleId, string>> = {};
-    if (!w) return out;
-    const st = emptyMuscleStats();
-    for (const we of w.exercises) addExerciseToMuscles(st, we, w.started_at);
-    const heat = heatColors(isDark);
-    for (const m of MUSCLE_IDS) {
-      const n = st[m].sets;
-      if (n > 0) out[m] = heat[n < 3 ? 1 : n < 6 ? 2 : 3];
-    }
-    return out;
-  }, [w, isDark]);
 
   if (!w || w.deleted) {
     return (
@@ -125,7 +108,7 @@ export default function SessionScreen() {
           </Press>
         }
       />
-      <ScrollView scrollEnabled={scrollOn} automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 30 }}>
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 30 }}>
         {editing ? (
           <View style={{ marginBottom: 16 }}>
             <FieldLabel>NAME</FieldLabel>
@@ -170,12 +153,6 @@ export default function SessionScreen() {
               {w.note}
             </Txt>
           ) : null}
-        </Card>
-
-        <Card style={{ marginTop: 12 }}>
-          <View style={{ height: 300, marginHorizontal: -16, marginVertical: -16, borderRadius: 16, overflow: 'hidden' }}>
-              <Body3D colors={colors} palette={palette} ring={accent} background={c.surface} autoRotate onInteract={(a) => setScrollOn(!a)} style={{ flex: 1 }} />
-            </View>
         </Card>
 
         <Section label="EXERCISES" count={w.exercises.length} style={{ marginTop: 22, marginBottom: 10 }} />

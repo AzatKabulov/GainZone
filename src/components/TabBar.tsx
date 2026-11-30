@@ -17,7 +17,6 @@ import type { IconName } from './ui';
 
 const TABS: Record<string, { label: string; icon: IconName; iconOff: IconName }> = {
   index: { label: 'TRAIN', icon: 'barbell', iconOff: 'barbell-outline' },
-  body: { label: 'BODY', icon: 'body', iconOff: 'body-outline' },
   library: { label: 'LIBRARY', icon: 'albums', iconOff: 'albums-outline' },
   profile: { label: 'YOU', icon: 'person', iconOff: 'person-outline' },
 };

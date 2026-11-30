@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -8,7 +7,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Equip, ExerciseDef } from '@/data/exerciseTypes';
 import { EQUIP_NAME } from '@/data/exerciseTypes';
-import { MUSCLE_ICONS } from '@/data/muscleIcons';
 import type { MuscleId } from '@/data/muscles';
 import { alpha, fonts, useTheme } from '@/theme';
 import { Backdrop, SHEET_IN } from './Backdrop';
@@ -198,7 +196,6 @@ function MuscleBody({ value, countFor, onApply, onClose }: { value: string | nul
 
 function Tile({ f, width, active, count, onPress }: { f: MuscleFilter; width: number; active: boolean; count: number; onPress: () => void }) {
   const { c, accent } = useTheme();
-  const img = MUSCLE_ICONS[f.id];
   return (
     <Press
       tapHaptic
@@ -215,7 +212,7 @@ function Tile({ f, width, active, count, onPress }: { f: MuscleFilter; width: nu
       }}
     >
       <View style={{ width: 64, height: 64, borderRadius: 32, overflow: 'hidden', backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center' }}>
-        {f.icon || !img ? <Ionicons name={f.icon ?? 'body-outline'} size={28} color={active ? accent : c.textDim} /> : <Image source={img} style={{ width: 64, height: 64 }} contentFit="cover" />}
+        <Ionicons name={f.icon ?? 'body-outline'} size={28} color={active ? accent : c.textDim} />
       </View>
       <Text numberOfLines={1} style={{ marginTop: 8, fontFamily: fonts.semibold, fontSize: 13, color: active ? c.text : c.textDim }}>
         {f.label}
