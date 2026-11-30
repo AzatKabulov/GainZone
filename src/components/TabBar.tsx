@@ -4,8 +4,10 @@ import { router } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeInDown, FadeOutDown, useAnimatedStyle, withSpring } from 'react-native-reanimated';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import Animated, { FadeInDown, FadeOutDown, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { haptic } from '@/lib/haptics';
 import { fmtElapsed } from '@/lib/stats';
@@ -123,22 +125,47 @@ function WorkoutButton({ live, onPress }: { live: boolean; onPress: () => void }
   );
 }
 
+let lastOpen = 0;
+
 /** "Workout in progress" strip above the tab bar — tap to jump back in. */
 function LiveBar() {
   const { c, accent, onAccent } = useTheme();
   const w = useActive((s) => s.workout);
   const rest = useActive((s) => s.rest);
   const now = useNow(1000);
+  // grab the strip and swipe it up to open the workout
+  const lift = useSharedValue(0);
+  const open = () => {
+    // one open per gesture (a swipe can also end in a tap on the web)
+    const t = Date.now();
+    if (t - lastOpen < 800) return;
+    lastOpen = t;
+    haptic.light();
+    router.push('/workout');
+  };
+  const swipeUp = usePanGesture({
+    activeOffsetY: [-8, 10000],
+    failOffsetX: [-30, 30],
+    onUpdate: (e) => {
+      'worklet';
+      lift.set(Math.min(0, e.translationY) / 2);
+    },
+    onDeactivate: (e) => {
+      'worklet';
+      if (e.translationY < -36 || e.velocityY < -450) scheduleOnRN(open);
+      lift.set(withSpring(0, { damping: 22, stiffness: 300 }));
+    },
+  });
+  const liftStyle = useAnimatedStyle(() => ({ transform: [{ translateY: lift.value }] }));
   if (!w) return null;
   const elapsed = (now - Date.parse(w.started_at)) / 1000;
   const restLeft = rest ? Math.max(0, Math.ceil((rest.endsAt - now) / 1000)) : 0;
   return (
     <Animated.View entering={FadeInDown.duration(260)} exiting={FadeOutDown.duration(200)} style={styles.liveWrap}>
+      <GestureDetector gesture={swipeUp}>
+      <Animated.View style={liftStyle}>
       <Pressable
-        onPress={() => {
-          haptic.light();
-          router.push('/workout');
-        }}
+        onPress={open}
         style={{
           flexDirection: 'row',
           alignItems: 'center',
@@ -169,6 +196,8 @@ function LiveBar() {
           <Text style={{ fontFamily: fonts.display, fontSize: 16, letterSpacing: 1.2, color: onAccent, marginTop: 2 }}>RESUME</Text>
         </View>
       </Pressable>
+      </Animated.View>
+      </GestureDetector>
     </Animated.View>
   );
 }

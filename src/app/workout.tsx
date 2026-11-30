@@ -1,9 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { InputAccessoryView, Keyboard, Platform, ScrollView, Text, TextInput, View } from 'react-native';
-import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
+import { InputAccessoryView, Keyboard, Platform, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import Animated, { Easing, FadeInDown, LinearTransition, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { Body3D } from '@/components/Body3D';
 import { DurationSheet } from '@/components/DurationSheet';
@@ -68,6 +70,40 @@ export default function WorkoutScreen() {
 
   const back = goBack;
 
+  // full-screen page that slides up, follows your finger when you drag the top bar down, and
+  // slides away (minimise: the workout keeps running)
+  const { height } = useWindowDimensions();
+  const y = useSharedValue(height);
+  useEffect(() => {
+    y.set(withSpring(0, { damping: 28, stiffness: 280, overshootClamping: true }));
+  }, [y]);
+  const minimise = () => {
+    haptic.light();
+    y.set(withTiming(height, { duration: 230, easing: Easing.out(Easing.cubic) }, () => scheduleOnRN(goBack)));
+  };
+  const swipeDown = usePanGesture({
+    activeOffsetY: [-10000, 5],
+    failOffsetX: [-30, 30],
+    onUpdate: (e) => {
+      'worklet';
+      y.set(e.translationY < 0 ? e.translationY / 6 : e.translationY);
+    },
+    onDeactivate: (e) => {
+      'worklet';
+      if (y.value > 90 || e.velocityY > 600) {
+        const ms = Math.max(150, Math.min(240, ((height - y.value) / Math.max(e.velocityY, 1)) * 1000));
+        y.set(withTiming(height, { duration: ms, easing: Easing.out(Easing.quad) }, () => scheduleOnRN(goBack)));
+      } else {
+        y.set(withSpring(0, { velocity: e.velocityY, damping: 26, stiffness: 320 }));
+      }
+    },
+  });
+  const slide = useAnimatedStyle(() => ({
+    transform: [{ translateY: y.value }],
+    borderTopLeftRadius: interpolate(y.value, [0, 40], [0, 24], 'clamp'),
+    borderTopRightRadius: interpolate(y.value, [0, 40], [0, 24], 'clamp'),
+  }));
+
   if (!w) {
     return (
       <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top + 40 }}>
@@ -122,11 +158,12 @@ export default function WorkoutScreen() {
     });
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
-      {/* top bar */}
+    <Animated.View style={[{ flex: 1, backgroundColor: c.bg, overflow: 'hidden' }, slide]}>
+      {/* top bar — drag it down to minimise */}
+      <GestureDetector gesture={swipeDown}>
       <View style={{ paddingTop: insets.top + 6, backgroundColor: c.bg, borderBottomWidth: 1, borderBottomColor: c.border }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 }}>
-          <Press tapHaptic scaleTo={0.9} onPress={back} hitSlop={8} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center' }}>
+          <Press tapHaptic scaleTo={0.9} onPress={minimise} hitSlop={8} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="chevron-down" size={22} color={c.text} />
           </Press>
           {editingName ? (
@@ -161,6 +198,7 @@ export default function WorkoutScreen() {
           </View>
         </View>
       </View>
+      </GestureDetector>
 
       <ScrollView
         automaticallyAdjustKeyboardInsets
@@ -256,7 +294,7 @@ export default function WorkoutScreen() {
           </View>
         </InputAccessoryView>
       ) : null}
-    </View>
+    </Animated.View>
   );
 }
 
