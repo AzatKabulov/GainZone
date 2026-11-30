@@ -63,7 +63,8 @@ export const ExerciseBlock = memo(function ExerciseBlock({
   const prevs = useMemo(() => previousForSets(sessions[0] ?? null, we.sets), [sessions, we.sets]);
   // no history for this exercise yet → no PREVIOUS column, the fields use the width instead
   const showPrev = prevs.some(Boolean);
-  const lastNote = useMemo(() => recentNotes(sessions, 1)[0], [sessions]);
+  // the notes of the last two times, shown dimmed above where you type today's
+  const prevNotes = useMemo(() => recentNotes(sessions, 2), [sessions]);
   const pinned = pinnedNote(templateId, we.exercise_id);
   // the note is typed right in the workout: tap Note, start typing on the line below
   const [editingNote, setEditingNote] = useState(false);
@@ -111,7 +112,6 @@ export const ExerciseBlock = memo(function ExerciseBlock({
       { label: 'Remove exercise', destructive: true, onPress: () => removeExercise(we.id) },
     ]);
 
-  const noteLine = we.note || pinned || lastNote?.text;
   const longPress = () => {
     if (count < 2) return;
     haptic.medium();
@@ -165,36 +165,42 @@ export const ExerciseBlock = memo(function ExerciseBlock({
         {split ? <Chip icon="git-compare-outline" label="L / R" active onPress={() => setSplit(we.id, false)} /> : null}
       </View>
 
-      {editingNote || noteLine ? (
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingHorizontal: 16, marginTop: 10 }}>
-          <Ionicons name={we.note || pinned ? 'document-text' : 'document-text-outline'} size={14} color={we.note ? accent : c.textFaint} style={{ marginTop: 3 }} />
-          {editingNote ? (
-            <TextInput
-              autoFocus
-              multiline
-              submitBehavior="blurAndSubmit"
-              returnKeyType="done"
-              value={we.note}
-              onChangeText={(t) => setExerciseNote(we.id, t)}
-              onBlur={() => setEditingNote(false)}
-              placeholder={pinned || lastNote?.text || 'Note'}
-              placeholderTextColor={c.textFaint}
-              selectionColor={accent}
-              keyboardAppearance={isDark ? 'dark' : 'light'}
-              style={{ flex: 1, padding: 0, margin: 0, fontFamily: fonts.body, fontSize: 15, lineHeight: 20, color: c.text }}
-            />
-          ) : (
-            <Press onPress={() => setEditingNote(true)} scaleTo={0.99} style={{ flex: 1 }}>
-              <Text numberOfLines={2} style={{ fontFamily: fonts.body, fontSize: 15, lineHeight: 20, color: we.note ? c.text : c.textDim }}>
-                {noteLine}
-              </Text>
-            </Press>
-          )}
-          {editingNote && tplEx && we.note.trim() ? (
-            <Press tapHaptic hitSlop={10} onPress={togglePin}>
-              <Ionicons name={isPinned ? 'pin' : 'pin-outline'} size={16} color={isPinned ? accent : c.textFaint} />
-            </Press>
+      {editingNote || we.note || prevNotes.length || (pinned && pinned !== we.note) ? (
+        <View style={{ paddingHorizontal: 16, marginTop: 10, gap: 6 }}>
+          {editingNote || we.note ? (
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+              <Ionicons name="document-text" size={14} color={accent} style={{ marginTop: 3 }} />
+              {editingNote ? (
+                <TextInput
+                  autoFocus
+                  multiline
+                  submitBehavior="blurAndSubmit"
+                  returnKeyType="done"
+                  value={we.note}
+                  onChangeText={(t) => setExerciseNote(we.id, t)}
+                  onBlur={() => setEditingNote(false)}
+                  placeholder="Note for today"
+                  placeholderTextColor={c.textFaint}
+                  selectionColor={accent}
+                  keyboardAppearance={isDark ? 'dark' : 'light'}
+                  style={{ flex: 1, padding: 0, margin: 0, fontFamily: fonts.body, fontSize: 15, lineHeight: 20, color: c.text }}
+                />
+              ) : (
+                <Press onPress={() => setEditingNote(true)} scaleTo={0.99} style={{ flex: 1 }}>
+                  <Text style={{ fontFamily: fonts.body, fontSize: 15, lineHeight: 20, color: c.text }}>{we.note}</Text>
+                </Press>
+              )}
+              {editingNote && tplEx && we.note.trim() ? (
+                <Press tapHaptic hitSlop={10} onPress={togglePin}>
+                  <Ionicons name={isPinned ? 'pin' : 'pin-outline'} size={16} color={isPinned ? accent : c.textFaint} />
+                </Press>
+              ) : null}
+            </View>
           ) : null}
+          {pinned && pinned !== we.note ? <DimNote label="PINNED" text={pinned} /> : null}
+          {prevNotes.map((n) => (
+            <DimNote key={n.date} label={new Date(n.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }).toUpperCase()} text={n.text} />
+          ))}
         </View>
       ) : null}
 
@@ -268,6 +274,19 @@ export const ExerciseBlock = memo(function ExerciseBlock({
     </View>
   );
 });
+
+/** A note from an earlier session (or pinned to the routine), shown dimmed. */
+function DimNote({ label, text }: { label: string; text: string }) {
+  const { c } = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+      <Text style={{ width: 46, fontFamily: fonts.mono, fontSize: 9.5, letterSpacing: 0.8, color: c.textFaint, marginTop: 4 }}>{label}</Text>
+      <Text numberOfLines={3} style={{ flex: 1, fontFamily: fonts.body, fontSize: 13.5, lineHeight: 19, color: c.textFaint }}>
+        {text}
+      </Text>
+    </View>
+  );
+}
 
 function Head({ children, w, flex, center }: { children: string; w?: number; flex?: boolean; center?: boolean }) {
   return (
