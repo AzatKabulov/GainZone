@@ -19,7 +19,7 @@
 | **Finish** | Unticked sets with numbers can be ticked for you instead of dropped. Summary with time, volume, sets, reps, PRs, change vs. last time, muscles worked; rate how you felt, energy, note, bodyweight, update the routine. |
 | **History** | Full log grouped by month (TRAIN → RECENT → ALL). Any finished workout can be **edited afterwards** (fix numbers, add / delete sets), repeated, saved as a routine or deleted (with undo). |
 | **Body (3D)** | A stylised low-poly muscle figure (built from BodyParts3D via open-anatomy-3d, three.js on expo-gl): drag to spin, FRONT / BACK / TURN, pinch to zoom, tap a muscle. Coloured by **hard sets per week** (7 / 30 / 90 days / all time). If 3D can't start on a device, a flat front/back map is shown instead. |
-| **Library** | 174 exercises with Hevy-style illustrations (77 so far, the rest show a 3D muscle render), round thumbnails, search (also in Russian gym slang), **All Equipment / All Muscles** filter sheets, recently used on top and your last top set next to each exercise. Exercise page: illustration, 3D muscles, % share per muscle, records, progress chart, sessions; **add to the live workout** from there. Custom exercises too. |
+| **Library** | 174 exercises with a looping **demo animation** for 170 of them (plus Hevy-style illustrations for 77, switchable on the exercise page; the rest show a 3D muscle render), round thumbnails, search (also in Russian gym slang), **All Equipment / All Muscles** filter sheets, recently used on top and your last top set next to each exercise. Exercise page: animation / illustration, 3D muscles, % share per muscle, records, progress chart, sessions; **add to the live workout** from there. Custom exercises too. |
 | **You** | Profile, goal, workouts-per-week target, bodyweight log, lifetime stats, best lifts, full statistics, JSON backup, theme and accent. The build number is at the bottom (to check which update your phone runs). |
 
 ## Data safety
@@ -66,6 +66,8 @@ npm run publish
 Expo SDK 58 · React Native 0.88 · React 19 · Expo Router · Zustand (persisted) · Supabase (Postgres, Auth, RLS) · Reanimated 4 · react-native-svg · three.js + expo-gl · expo-audio · expo-notifications · expo-haptics · expo-image · Bebas Neue / Inter / JetBrains Mono.
 
 Anatomy: BodyParts3D © The Database Center for Life Science (CC BY 4.0); adapted by [open-anatomy-3d](https://github.com/MervinR07/open-anatomy-3d) (CC BY 4.0); regions split, simplified and recoloured for GainZone by `scripts/body/build_anatomy.mjs`. Exercise thumbnails are rendered from the same model by `scripts/body/render_exercises.mjs`.
+
+Exercise demo animations and thumbnails: © [Gym visual](https://gymvisual.com/), from [hasaneyldrm/exercises-dataset](https://github.com/hasaneyldrm/exercises-dataset), which redistributes them with the rights holder's permission at 180×180. They are **not** covered by this project's license — their use is governed by [Gym visual's terms](https://gymvisual.com/content/3-terms-and-conditions-of-use) and must keep the attribution "© Gym visual — https://gymvisual.com/" (shown in the app). Which exercise uses which clip: `scripts/exercise-media/map.json` (`exact` / `close` match); regenerate the files with `node scripts/exercise-media/build.mjs <path to the cloned dataset>`.
 
 ---
 

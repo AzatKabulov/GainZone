@@ -13,7 +13,7 @@ import { Button, Card, Chip, ProgressBar, Section, Txt } from '@/components/ui';
 import { muscleBreakdown } from '@/data/exercises';
 import { EQUIP_NAME } from '@/data/exerciseTypes';
 import { GROUP_NAME, MUSCLES, type MuscleId } from '@/data/muscles';
-import { exIllustration, exName, useExercise } from '@/lib/exercise';
+import { exGif, exIllustration, exName, MEDIA_CREDIT, useExercise } from '@/lib/exercise';
 import { haptic } from '@/lib/haptics';
 import { confirm } from '@/lib/menu';
 import { bestSet, e1rm, exerciseRecords, exerciseSessions, finishedWorkouts, fmtKg, fmtSetValue, fmtVolume, isWorking, setReps, topReps } from '@/lib/stats';
@@ -36,6 +36,9 @@ export default function ExerciseScreen() {
   const insets = useSafeAreaInsets();
   const ex = useExercise(id);
   const illu = exIllustration(ex.id);
+  const gif = exGif(ex.id);
+  const [mediaView, setMediaView] = useState<'demo' | 'drawn'>('demo');
+  const showDemo = !!gif && (mediaView === 'demo' || !illu);
   const live = useActive((st) => st.workout);
   const workouts = useData((s) => s.workouts);
   const sessions = useMemo(() => exerciseSessions(finishedWorkouts(workouts), id), [workouts, id]);
@@ -73,12 +76,36 @@ export default function ExerciseScreen() {
     <View style={{ flex: 1, backgroundColor: c.bgElevated }}>
       <SheetHeader kicker={`${GROUP_NAME[ex.group].toUpperCase()} · ${EQUIP_NAME[ex.equip].toUpperCase()}`} title={exName(ex).toUpperCase()} onClose={() => goBack()} />
       <ScrollView scrollEnabled={scrollOn} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 30 }}>
-        {illu ? (
-          <View style={{ aspectRatio: 1, maxHeight: 360, alignSelf: 'center', width: '100%', borderRadius: 20, overflow: 'hidden', backgroundColor: '#F2EEE6', marginBottom: 12 }}>
-            <Image source={illu} style={{ flex: 1 }} contentFit="contain" transition={150} />
+        {gif || illu ? (
+          <View style={{ marginBottom: 12 }}>
+            <View
+              style={{
+                aspectRatio: showDemo ? undefined : 1,
+                height: showDemo ? 260 : undefined,
+                maxHeight: 360,
+                alignSelf: 'center',
+                width: '100%',
+                borderRadius: 20,
+                overflow: 'hidden',
+                backgroundColor: showDemo ? '#FFFFFF' : '#F2EEE6',
+              }}
+            >
+              <Image source={showDemo ? gif : illu} style={{ flex: 1 }} contentFit="contain" transition={150} />
+            </View>
+            {showDemo ? (
+              <Txt variant="label" color={c.textFaint} style={{ textAlign: 'center', marginTop: 6, fontSize: 9 }}>
+                {MEDIA_CREDIT.toUpperCase()}
+              </Txt>
+            ) : null}
+            {gif && illu ? (
+              <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'center', marginTop: 10 }}>
+                <Chip label="ANIMATION" active={showDemo} onPress={() => setMediaView('demo')} />
+                <Chip label="ILLUSTRATION" active={!showDemo} onPress={() => setMediaView('drawn')} />
+              </View>
+            ) : null}
           </View>
         ) : null}
-        <View style={{ height: illu ? 320 : 380, borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: c.border, backgroundColor: c.surface }}>
+        <View style={{ height: gif || illu ? 320 : 380, borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: c.border, backgroundColor: c.surface }}>
           <Body3D
             colors={colors}
             palette={palette}
