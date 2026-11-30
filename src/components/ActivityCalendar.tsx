@@ -278,11 +278,6 @@ export function RecoveryStrip({ list }: { list: Workout[] }) {
         <Txt variant="label" style={{ flex: 1 }}>
           RECOVERY · DAYS SINCE TRAINED
         </Txt>
-        <Press tapHaptic hitSlop={8} onPress={() => router.push('/body')}>
-          <Txt variant="label" color={accent}>
-            BODY →
-          </Txt>
-        </Press>
       </View>
       <View style={{ flexDirection: 'row', gap: 6 }}>
         {items.map((r) => {
