@@ -9,10 +9,10 @@ import { Body3D } from '@/components/Body3D';
 import { DurationSheet } from '@/components/DurationSheet';
 import { ExerciseBlock, KB_ACCESSORY } from '@/components/ExerciseBlock';
 import { mix, useBodyPalette } from '@/components/kit';
-import { NoteSheet } from '@/components/NoteSheet';
 import { PlateSheet } from '@/components/PlateSheet';
 import { RestSheet } from '@/components/RestSheet';
 import { RestDock } from '@/components/RestTimer';
+import { ReorderSheet } from '@/components/ReorderSheet';
 import { MUSCLE_IDS, type MuscleId } from '@/data/muscles';
 import { exName, getExercise } from '@/lib/exercise';
 import { Button, Empty, Press, Txt } from '@/components/ui';
@@ -23,7 +23,7 @@ import { ensureNotificationPermission, startRest } from '@/lib/rest';
 import { addExerciseToMuscles, emptyMuscleStats, fmtDur, fmtElapsed, fmtVolume, workoutTotals } from '@/lib/stats';
 import { supersetInfo } from '@/lib/superset';
 import { useNow } from '@/lib/useNow';
-import { addExercises, completeFilledSets, untickedWithValues, discardWorkout, filledUnticked, finishCheck, finishWorkout, renameWorkout, setExerciseRest, setLiveDuration } from '@/lib/workout';
+import { addExercises, reorderExercises, completeFilledSets, untickedWithValues, discardWorkout, filledUnticked, finishCheck, finishWorkout, renameWorkout, setExerciseRest, setLiveDuration } from '@/lib/workout';
 import { useActive } from '@/store/active';
 import { useFx } from '@/store/fx';
 import { fonts, useTheme } from '@/theme';
@@ -38,8 +38,8 @@ export default function WorkoutScreen() {
   // coarse clock for the 'still running?' banner; the visible timer ticks on its own (LiveElapsed)
   const now = useNow(30000);
   const [editingName, setEditingName] = useState(false);
-  const [noteFor, setNoteFor] = useState<string | null>(null);
   const [restFor, setRestFor] = useState<string | null>(null);
+  const [reorderOpen, setReorderOpen] = useState(false);
   const [timerOpen, setTimerOpen] = useState(false);
   const [durOpen, setDurOpen] = useState(false);
   const [durSeconds, setDurSeconds] = useState(0);
@@ -181,7 +181,7 @@ export default function WorkoutScreen() {
           </View>
         ) : null}
         {w.exercises.length === 0 ? (
-          <Empty icon="add-circle-outline" title="EMPTY WORKOUT" text="Add exercises — tick each set as you finish it and the rest timer starts on its own." />
+          <Empty icon="add-circle-outline" title="EMPTY WORKOUT" />
         ) : null}
         {w.exercises.map((we, i) => (
           <Animated.View key={we.id} entering={FadeInDown.delay(Math.min(i, 6) * 50).duration(360)} layout={LinearTransition.springify().damping(18)}>
@@ -191,8 +191,8 @@ export default function WorkoutScreen() {
               templateId={w.template_id}
               index={i}
               count={w.exercises.length}
-              onNote={setNoteFor}
               onRest={setRestFor}
+              onReorder={() => setReorderOpen(true)}
               superset={supers[i]}
               canLinkNext={i < w.exercises.length - 1 && !(we.superset && w.exercises[i + 1].superset === we.superset)}
               onPlates={setPlateKg}
@@ -211,8 +211,8 @@ export default function WorkoutScreen() {
       </ScrollView>
 
       <RestDock />
+      <ReorderSheet visible={reorderOpen} items={w.exercises} onApply={reorderExercises} onClose={() => setReorderOpen(false)} />
       <PlateSheet kg={plateKg} onClose={() => setPlateKg(null)} />
-      <NoteSheet weId={noteFor} onClose={() => setNoteFor(null)} />
       <RestSheet
         visible={!!restFor}
         title="REST TIMER"
