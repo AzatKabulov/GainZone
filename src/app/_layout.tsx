@@ -14,6 +14,7 @@ import { useEffect, useMemo } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { FxHost } from '@/components/FxHost';
+import { MenuHost } from '@/components/MenuHost';
 import { WorkoutEngine } from '@/components/WorkoutEngine';
 import { useActive } from '@/store/active';
 import { startAuth, useAuth } from '@/store/auth';
@@ -107,6 +108,7 @@ export default function RootLayout() {
         </Stack>
         <WorkoutEngine />
         <FxHost />
+        <MenuHost />
       </ThemeProvider>
     </GestureHandlerRootView>
   );
