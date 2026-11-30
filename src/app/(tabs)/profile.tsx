@@ -5,6 +5,7 @@ import { ScrollView, Text, View } from 'react-native';
 
 import { LineChart } from '@/components/charts';
 import { Stat } from '@/components/kit';
+import { YearCalendar } from '@/components/YearCalendar';
 import { BUILD } from '@/lib/build';
 import { Button, Card, IconBtn, Press, Screen, ScreenTitle, Section, TAB_BAR_SPACE, Txt } from '@/components/ui';
 import { getExercise, useExName } from '@/lib/exercise';
@@ -92,6 +93,9 @@ export default function ProfileScreen() {
             </View>
           </View>
         </Card>
+
+        <Section label="CALENDAR" action="ALL →" onAction={() => router.push('/year')} style={{ marginTop: 24, marginBottom: 12 }} />
+        <YearCalendar list={list} />
 
         <Section label="BODY" action="+ LOG WEIGHT" onAction={() => router.push('/metric')} style={{ marginTop: 24, marginBottom: 12 }} />
         <Card>
