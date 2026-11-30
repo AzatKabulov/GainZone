@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
 import { LineChart } from '@/components/charts';
-import { Stat } from '@/components/kit';
+import { ExerciseThumb, Stat } from '@/components/kit';
 import { BUILD } from '@/lib/build';
 import { Button, Card, IconBtn, Press, Screen, ScreenTitle, Section, TAB_BAR_SPACE, Txt } from '@/components/ui';
 import { getExercise, MEDIA_CREDIT, useExName } from '@/lib/exercise';
@@ -139,7 +139,8 @@ export default function ProfileScreen() {
             <Card style={{ paddingVertical: 4 }}>
               {totals.lifts.map(([eid, v], i) => (
                 <Press key={eid} scaleTo={0.985} onPress={() => router.push(`/exercise/${eid}`)} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderTopColor: c.border }}>
-                  <Txt variant="title" style={{ flex: 1, fontSize: 15 }} numberOfLines={1}>
+                  <ExerciseThumb ex={getExercise(eid)} size={34} />
+                  <Txt variant="title" style={{ flex: 1, fontSize: 15, marginLeft: 10 }} numberOfLines={1}>
                     {exName(getExercise(eid))}
                   </Txt>
                   <Text style={{ fontFamily: fonts.display, fontSize: 22, color: c.text }}>{fmtKg(Math.round(v * 10) / 10)}</Text>

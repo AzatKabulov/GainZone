@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Body3D } from '@/components/Body3D';
 import { DurationSheet } from '@/components/DurationSheet';
 import { FxHost } from '@/components/FxHost';
-import { FieldLabel, heatColors, SheetHeader, Stat, useBodyPalette } from '@/components/kit';
+import { ExerciseThumb, FieldLabel, heatColors, SheetHeader, Stat, useBodyPalette } from '@/components/kit';
 import { Button, Card, Empty, Input, Press, Section, Txt } from '@/components/ui';
 import { MUSCLE_IDS, type MuscleId } from '@/data/muscles';
 import { dateKey, relativeLabel } from '@/lib/date';
@@ -199,8 +199,9 @@ export default function SessionScreen() {
             let n = 0;
             return (
               <Card key={we.id} style={{ padding: 14 }}>
-                <Press onPress={() => router.push(`/exercise/${ex.id}`)} scaleTo={0.98}>
-                  <Text style={{ fontFamily: fonts.semibold, fontSize: 16, color: accent }} numberOfLines={1}>
+                <Press onPress={() => router.push(`/exercise/${ex.id}`)} scaleTo={0.98} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <ExerciseThumb ex={ex} size={36} />
+                  <Text style={{ flex: 1, fontFamily: fonts.semibold, fontSize: 16, color: accent }} numberOfLines={1}>
                     {exName(ex)}
                   </Text>
                 </Press>
