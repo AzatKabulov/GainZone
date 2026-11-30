@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { fmtRest, REST_PRESETS } from '@/components/ExerciseBlock';
 import { FxHost } from '@/components/FxHost';
+import { ReorderSheet } from '@/components/ReorderSheet';
 import { SwipeDelete } from '@/components/SwipeDelete';
 import { ExerciseThumb, FieldLabel, SheetHeader } from '@/components/kit';
 import { Button, Empty, Input, Press, Txt } from '@/components/ui';
@@ -34,6 +35,7 @@ export default function RoutineEditor() {
   const [items, setItems] = useState<TemplateExercise[]>(() => (existing?.exercises ?? []).map(withSetIds));
   const supers = supersetInfo(items);
   const isNew = !existing;
+  const [reorderOpen, setReorderOpen] = useState(false);
 
   const patchItem = (iid: string, fn: (t: TemplateExercise) => TemplateExercise) => setItems((l) => l.map((t) => (t.id === iid ? fn(t) : t)));
 
@@ -105,19 +107,11 @@ export default function RoutineEditor() {
           <Animated.View key={t.id} entering={FadeInDown.duration(300)} layout={LinearTransition.springify().damping(18)}>
             <RoutineExercise
               t={t}
-              first={i === 0}
-              last={i === items.length - 1}
               superset={supers[i]}
               canLinkNext={i < items.length - 1 && !(t.superset && items[i + 1].superset === t.superset)}
               onSuperset={(join) => setItems((l) => (join ? linkWithNext(l, i) : unlink(l, i)))}
               onChange={(fn) => patchItem(t.id, fn)}
-              onMove={(dir) =>
-                setItems((l) => {
-                  const n = [...l];
-                  [n[i], n[i + dir]] = [n[i + dir], n[i]];
-                  return normalizeSupersets(n);
-                })
-              }
+              onReorder={items.length > 1 ? () => setReorderOpen(true) : undefined}
               onRemove={() => setItems((l) => normalizeSupersets(l.filter((x) => x.id !== t.id)))}
             />
           </Animated.View>
@@ -134,6 +128,12 @@ export default function RoutineEditor() {
           </Press>
         ) : null}
       </ScrollView>
+      <ReorderSheet
+        visible={reorderOpen}
+        items={items}
+        onApply={(ids) => setItems((l) => normalizeSupersets(ids.map((id) => l.find((x) => x.id === id)).filter((x): x is TemplateExercise => !!x)))}
+        onClose={() => setReorderOpen(false)}
+      />
       <FxHost inSheet />
     </View>
   );
@@ -141,23 +141,19 @@ export default function RoutineEditor() {
 
 function RoutineExercise({
   t,
-  first,
-  last,
   superset,
   canLinkNext,
   onSuperset,
   onChange,
-  onMove,
+  onReorder,
   onRemove,
 }: {
   t: TemplateExercise;
-  first: boolean;
-  last: boolean;
   superset: SupersetInfo | null;
   canLinkNext: boolean;
   onSuperset: (join: boolean) => void;
   onChange: (fn: (t: TemplateExercise) => TemplateExercise) => void;
-  onMove: (dir: -1 | 1) => void;
+  onReorder?: () => void;
   onRemove: () => void;
 }) {
   const { c, accent, isDark } = useTheme();
@@ -174,8 +170,7 @@ function RoutineExercise({
       ...(canSplit ? [{ label: split ? 'One reps field' : 'Left / right reps', onPress: () => onChange((x) => ({ ...x, split: !split })) }] : []),
       ...(canLinkNext ? [{ label: 'Superset with next exercise', onPress: () => onSuperset(true) }] : []),
       ...(superset ? [{ label: 'Remove from superset', onPress: () => onSuperset(false) }] : []),
-      ...(!first ? [{ label: 'Move up', onPress: () => onMove(-1) }] : []),
-      ...(!last ? [{ label: 'Move down', onPress: () => onMove(1) }] : []),
+      ...(onReorder ? [{ label: 'Reorder exercises', onPress: onReorder }] : []),
       {
         label: 'Replace exercise',
         onPress: () => {
@@ -191,7 +186,7 @@ function RoutineExercise({
     <View style={{ marginTop: superset && !superset.first ? 6 : 12, padding: 14, borderRadius: 18, backgroundColor: c.surface, borderWidth: 1, borderColor: superset ? superset.color + '88' : c.border, borderLeftWidth: superset ? 4 : 1 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <ExerciseThumb ex={ex} size={40} />
-        <View style={{ flex: 1 }}>
+        <Press style={{ flex: 1 }} scaleTo={0.99} onLongPress={onReorder ? () => (haptic.medium(), onReorder()) : undefined} delayLongPress={350}>
           <Txt variant="title" numberOfLines={2}>
             {exName(ex)}
           </Txt>
@@ -200,7 +195,7 @@ function RoutineExercise({
               SUPERSET {superset.letter}
             </Text>
           ) : null}
-        </View>
+        </Press>
         <Press hitSlop={6} scaleTo={0.9} onPress={menu} style={{ width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface2 }}>
           <Ionicons name="ellipsis-horizontal" size={18} color={c.text} />
         </Press>

@@ -183,6 +183,16 @@ export function removeExercise(weId: string) {
   patchWorkout((w) => ({ ...w, exercises: normalizeSupersets(w.exercises.filter((we) => we.id !== weId)) }));
 }
 
+/** Put the exercises in the given order (ids not listed keep their place at the end). */
+export function reorderExercises(ids: string[]) {
+  patchWorkout((w) => {
+    const byId = new Map(w.exercises.map((e) => [e.id, e]));
+    const listed = ids.map((id) => byId.get(id)).filter((e): e is WorkoutExercise => !!e);
+    const rest = w.exercises.filter((e) => !ids.includes(e.id));
+    return { ...w, exercises: normalizeSupersets([...listed, ...rest]) };
+  });
+}
+
 export function moveExercise(weId: string, dir: -1 | 1) {
   patchWorkout((w) => {
     const i = w.exercises.findIndex((we) => we.id === weId);

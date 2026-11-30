@@ -12,7 +12,7 @@ import { setPickHandler } from '@/lib/pick';
 import { exerciseSessions, finishedWorkouts, fmtKg, fmtReps, previousForSets, progressionHint, recentNotes } from '@/lib/stats';
 import type { SupersetInfo } from '@/lib/superset';
 import { swapSuggestions } from '@/lib/swaps';
-import { addSet, addWarmups, moveExercise, pinnedNote, removeExercise, removeSet, replaceExercise, setSplit, setSuperset, toggleSet, updateSet } from '@/lib/workout';
+import { addSet, addWarmups, pinnedNote, removeExercise, removeSet, replaceExercise, setExerciseNote, setSplit, setSuperset, toggleSet, updateSet } from '@/lib/workout';
 import { useData, type SetEntry, type WorkoutExercise } from '@/store/data';
 import { useFx } from '@/store/fx';
 import { alpha, fonts, useTheme } from '@/theme';
@@ -35,8 +35,8 @@ export const ExerciseBlock = memo(function ExerciseBlock({
   templateId,
   index,
   count,
-  onNote,
   onRest,
+  onReorder,
   superset = null,
   canLinkNext = false,
   onPlates,
@@ -46,8 +46,9 @@ export const ExerciseBlock = memo(function ExerciseBlock({
   templateId: string | null;
   index: number;
   count: number;
-  onNote: (weId: string) => void;
   onRest: (weId: string) => void;
+  /** press and hold the header (or the menu item): reorder the exercises */
+  onReorder: () => void;
   /** superset look (colour bar + label), null when not in one */
   superset?: SupersetInfo | null;
   /** the exercise below can be joined into a superset with this one */
@@ -55,7 +56,7 @@ export const ExerciseBlock = memo(function ExerciseBlock({
   /** open the plate calculator for this weight */
   onPlates?: (kg: number) => void;
 }) {
-  const { c, accent } = useTheme();
+  const { c, accent, isDark } = useTheme();
   const ex = useExercise(we.exercise_id);
   const workouts = useData((s) => s.workouts);
   const sessions = useMemo(() => exerciseSessions(finishedWorkouts(workouts), we.exercise_id, workoutId), [workouts, we.exercise_id, workoutId]);
@@ -64,6 +65,16 @@ export const ExerciseBlock = memo(function ExerciseBlock({
   const showPrev = prevs.some(Boolean);
   const lastNote = useMemo(() => recentNotes(sessions, 1)[0], [sessions]);
   const pinned = pinnedNote(templateId, we.exercise_id);
+  // the note is typed right in the workout: tap Note, start typing on the line below
+  const [editingNote, setEditingNote] = useState(false);
+  const tpl = useData((s) => (templateId ? s.templates[templateId] : undefined));
+  const tplEx = tpl?.exercises.find((e) => e.exercise_id === we.exercise_id);
+  const isPinned = !!tplEx?.note && tplEx.note === we.note.trim();
+  const togglePin = () => {
+    if (!tpl || !tplEx) return;
+    haptic.tap();
+    useData.getState().patch('templates', tpl.id, { exercises: tpl.exercises.map((e) => (e.id === tplEx.id ? { ...e, note: isPinned ? '' : we.note.trim() } : e)) });
+  };
   const cols = LOG_COLS[ex.type];
   const single = ex.type === 'time';
   const canSplit = ex.type === 'weight_reps' || ex.type === 'bw_reps' || ex.type === 'assisted';
@@ -96,12 +107,16 @@ export const ExerciseBlock = memo(function ExerciseBlock({
         : []),
       ...(canLinkNext ? [{ label: 'Superset with next exercise', onPress: () => setSuperset(we.id, true) }] : []),
       ...(superset ? [{ label: 'Remove from superset', onPress: () => setSuperset(we.id, false) }] : []),
-      ...(index > 0 ? [{ label: 'Move up', onPress: () => moveExercise(we.id, -1) }] : []),
-      ...(index < count - 1 ? [{ label: 'Move down', onPress: () => moveExercise(we.id, 1) }] : []),
+      ...(count > 1 ? [{ label: 'Reorder exercises', onPress: onReorder }] : []),
       { label: 'Remove exercise', destructive: true, onPress: () => removeExercise(we.id) },
     ]);
 
   const noteLine = we.note || pinned || lastNote?.text;
+  const longPress = () => {
+    if (count < 2) return;
+    haptic.medium();
+    onReorder();
+  };
 
   // progression hint: target = the routine's planned reps (first working set), else 10
   const planned = templateId ? useData.getState().templates[templateId]?.exercises.find((e) => e.exercise_id === we.exercise_id)?.sets.find((x) => x.type !== 'warmup')?.reps : null;
@@ -124,10 +139,10 @@ export const ExerciseBlock = memo(function ExerciseBlock({
       ) : null}
       {/* header */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16 }}>
-        <Press scaleTo={0.94} onPress={() => router.push(`/exercise/${ex.id}`)}>
+        <Press scaleTo={0.94} onPress={() => router.push(`/exercise/${ex.id}`)} onLongPress={longPress} delayLongPress={350}>
           <ExerciseThumb ex={ex} size={46} />
         </Press>
-        <Press style={{ flex: 1 }} scaleTo={0.98} onPress={() => router.push(`/exercise/${ex.id}`)}>
+        <Press style={{ flex: 1 }} scaleTo={0.98} onPress={() => router.push(`/exercise/${ex.id}`)} onLongPress={longPress} delayLongPress={350}>
           <Text numberOfLines={2} style={{ fontFamily: fonts.semibold, fontSize: 18, lineHeight: 23, color: accent }}>
             {exName(ex)}
           </Text>
@@ -146,17 +161,41 @@ export const ExerciseBlock = memo(function ExerciseBlock({
       {/* Rest / Note buttons */}
       <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 16, marginTop: 12 }}>
         <Chip icon="timer-outline" label={`Rest: ${we.rest ? fmtRestLong(we.rest) : 'OFF'}`} active={we.rest > 0} onPress={() => onRest(we.id)} />
-        <Chip icon={we.note ? 'document-text' : 'document-text-outline'} label="Note" active={!!we.note} onPress={() => onNote(we.id)} />
+        <Chip icon={we.note ? 'document-text' : 'document-text-outline'} label="Note" active={!!we.note || editingNote} onPress={() => setEditingNote((v) => !v)} />
         {split ? <Chip icon="git-compare-outline" label="L / R" active onPress={() => setSplit(we.id, false)} /> : null}
       </View>
 
-      {noteLine ? (
-        <Press onPress={() => onNote(we.id)} scaleTo={0.99} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, marginTop: 10 }}>
-          <Ionicons name={we.note || pinned ? 'document-text' : 'document-text-outline'} size={14} color={we.note ? accent : c.textFaint} />
-          <Text numberOfLines={1} style={{ flex: 1, fontFamily: fonts.body, fontSize: 13.5, color: we.note ? c.text : c.textDim }}>
-            {noteLine}
-          </Text>
-        </Press>
+      {editingNote || noteLine ? (
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingHorizontal: 16, marginTop: 10 }}>
+          <Ionicons name={we.note || pinned ? 'document-text' : 'document-text-outline'} size={14} color={we.note ? accent : c.textFaint} style={{ marginTop: 3 }} />
+          {editingNote ? (
+            <TextInput
+              autoFocus
+              multiline
+              submitBehavior="blurAndSubmit"
+              returnKeyType="done"
+              value={we.note}
+              onChangeText={(t) => setExerciseNote(we.id, t)}
+              onBlur={() => setEditingNote(false)}
+              placeholder={pinned || lastNote?.text || 'Note'}
+              placeholderTextColor={c.textFaint}
+              selectionColor={accent}
+              keyboardAppearance={isDark ? 'dark' : 'light'}
+              style={{ flex: 1, padding: 0, margin: 0, fontFamily: fonts.body, fontSize: 15, lineHeight: 20, color: c.text }}
+            />
+          ) : (
+            <Press onPress={() => setEditingNote(true)} scaleTo={0.99} style={{ flex: 1 }}>
+              <Text numberOfLines={2} style={{ fontFamily: fonts.body, fontSize: 15, lineHeight: 20, color: we.note ? c.text : c.textDim }}>
+                {noteLine}
+              </Text>
+            </Press>
+          )}
+          {editingNote && tplEx && we.note.trim() ? (
+            <Press tapHaptic hitSlop={10} onPress={togglePin}>
+              <Ionicons name={isPinned ? 'pin' : 'pin-outline'} size={16} color={isPinned ? accent : c.textFaint} />
+            </Press>
+          ) : null}
+        </View>
       ) : null}
 
       {showHint && hint ? (
@@ -366,6 +405,7 @@ function NumField({ value, onChange, auto, done, decimal, width }: { value: numb
       style={{
         width,
         flex: width === undefined ? 1 : undefined,
+        minWidth: 0,
         height: 40,
         borderRadius: 10,
         borderWidth: done ? 0 : 1,
