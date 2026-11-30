@@ -149,7 +149,7 @@ export const ExerciseBlock = memo(function ExerciseBlock({
 
       {noteLine ? (
         <Press onPress={() => onNote(we.id)} scaleTo={0.99} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, marginTop: 10 }}>
-          <Ionicons name={we.note ? 'document-text' : pinned ? 'pin' : 'time-outline'} size={13} color={we.note ? accent : c.textFaint} />
+          <Ionicons name={we.note || pinned ? 'document-text' : 'document-text-outline'} size={14} color={we.note ? accent : c.textFaint} />
           <Text numberOfLines={1} style={{ flex: 1, fontFamily: fonts.body, fontSize: 13.5, color: we.note ? c.text : c.textDim }}>
             {noteLine}
           </Text>

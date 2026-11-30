@@ -210,7 +210,7 @@ function RoutineExercise({
           active={t.rest > 0}
           onPress={() => openMenu('Rest timer', REST_PRESETS.map((s) => ({ label: (s === 0 ? 'Off' : fmtRest(s)) + (s === t.rest ? '  ✓' : ''), onPress: () => onChange((x) => ({ ...x, rest: s })) })))}
         />
-        <Pill icon={t.note ? 'pin' : 'pin-outline'} label="Note" active={!!t.note} onPress={() => setNoteOpen((v) => !v)} />
+        <Pill icon={t.note ? 'document-text' : 'document-text-outline'} label="Note" active={!!t.note} onPress={() => setNoteOpen((v) => !v)} />
         {split ? <Pill icon="git-compare-outline" label="L / R" active onPress={() => onChange((x) => ({ ...x, split: false }))} /> : null}
       </View>
       {noteOpen ? (

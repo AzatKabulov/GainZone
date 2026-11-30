@@ -52,7 +52,8 @@ export function RestDock() {
   if (!rest) return null;
   const open = openId !== null && openId === (rest.id ?? 0);
   const left = Math.max(0, (rest.endsAt - now) / 1000);
-  const progress = left / Math.max(1, rest.total);
+  // the ring fills as the rest passes: empty when it starts, full when it is over
+  const progress = 1 - left / Math.max(1, rest.total);
 
   return (
     <>
