@@ -1,10 +1,19 @@
+import type { SwapSuggestions } from './swaps';
+
 /** Hand-off between a screen and the exercise picker sheet. */
 type Handler = (ids: string[]) => void;
 
-let handler: Handler | null = null;
-let opts: { multi: boolean; title: string } = { multi: true, title: 'ADD EXERCISES' };
+interface PickOptions {
+  multi: boolean;
+  title: string;
+  /** remembered swaps to offer at the top (replace mode) */
+  suggest?: SwapSuggestions;
+}
 
-export function setPickHandler(fn: Handler, o?: Partial<typeof opts>) {
+let handler: Handler | null = null;
+let opts: PickOptions = { multi: true, title: 'ADD EXERCISES' };
+
+export function setPickHandler(fn: Handler, o?: Partial<PickOptions>) {
   handler = fn;
   opts = { multi: true, title: 'ADD EXERCISES', ...o };
 }

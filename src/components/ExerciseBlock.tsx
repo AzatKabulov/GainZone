@@ -11,6 +11,7 @@ import { openMenu } from '@/lib/menu';
 import { setPickHandler } from '@/lib/pick';
 import { exerciseSessions, finishedWorkouts, fmtKg, fmtReps, previousForSets, progressionHint, recentNotes } from '@/lib/stats';
 import type { SupersetInfo } from '@/lib/superset';
+import { swapSuggestions } from '@/lib/swaps';
 import { addSet, addWarmups, moveExercise, pinnedNote, removeExercise, removeSet, replaceExercise, setSplit, setSuperset, toggleSet, updateSet } from '@/lib/workout';
 import { useData, type SetEntry, type WorkoutExercise } from '@/store/data';
 import { useFx } from '@/store/fx';
@@ -74,7 +75,7 @@ export const ExerciseBlock = memo(function ExerciseBlock({
       {
         label: 'Replace exercise',
         onPress: () => {
-          setPickHandler((ids) => replaceExercise(we.id, ids[0]), { multi: false, title: 'REPLACE' });
+          setPickHandler((ids) => replaceExercise(we.id, ids[0]), { multi: false, title: 'REPLACE', suggest: swapSuggestions(we.exercise_id, templateId) });
           router.push('/pick');
         },
       },

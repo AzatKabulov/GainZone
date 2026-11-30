@@ -335,6 +335,31 @@ export function fmtSetValue(s: SetEntry, type: LogType): string {
   return `${fmtKg(s.weight)}kg × ${fmtReps(s)}`;
 }
 
+/** One set, short: '80×8', '+10×6', '45s', '20min'. */
+export function fmtSetShort(s: SetEntry, type: LogType): string {
+  if (type === 'time') return `${s.time ?? 0}s`;
+  if (type === 'cardio') return `${s.time ?? 0}min`;
+  if (type === 'assisted') return `−${fmtKg(s.weight)}×${fmtReps(s)}`;
+  if (type === 'bw_reps') return s.weight ? `+${fmtKg(s.weight)}×${fmtReps(s)}` : fmtReps(s);
+  if (s.weight === null || s.weight === undefined) return fmtReps(s);
+  return `${fmtKg(s.weight)}×${fmtReps(s)}`;
+}
+
+/** Every working set of an exercise on one line: '80×8 · 80×8 · 82.5×6'. */
+export function setsLine(we: WorkoutExercise): string {
+  const type = getExercise(we.exercise_id).type;
+  return we.sets
+    .filter(isWorking)
+    .map((s) => fmtSetShort(s, type))
+    .join('  ·  ');
+}
+
+/** Short calendar tag for a workout: the first word of its name ('Legs day' → 'LEGS'). */
+export function workoutLabel(name: string): string {
+  const word = name.trim().split(/\s+/)[0] ?? '';
+  return (word || 'WORKOUT').toUpperCase().slice(0, 8);
+}
+
 export const FEELINGS = [
   { v: 1, emoji: '😫', label: 'DEAD' },
   { v: 2, emoji: '😕', label: 'WEAK' },

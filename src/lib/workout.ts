@@ -164,8 +164,18 @@ export function addExercises(ids: string[]) {
 
 export function replaceExercise(weId: string, exerciseId: string) {
   mapEx(weId, (we) => {
+    if (we.exercise_id === exerciseId) return we;
     const fresh = buildExercise(exerciseId);
-    return { ...fresh, id: we.id, note: we.note, superset: we.superset ?? null, sets: fresh.sets.length ? fresh.sets : we.sets };
+    // remember what the routine originally had (A → B → C stays "from A"; going back to A clears it)
+    const original = we.replaced_from ?? we.exercise_id;
+    return {
+      ...fresh,
+      id: we.id,
+      note: we.note,
+      superset: we.superset ?? null,
+      replaced_from: original === exerciseId ? null : original,
+      sets: fresh.sets.length ? fresh.sets : we.sets,
+    };
   });
 }
 

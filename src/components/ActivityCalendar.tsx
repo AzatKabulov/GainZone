@@ -6,10 +6,10 @@ import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
 
 import { GROUP_NAME, type GroupId, type MuscleId, MUSCLES } from '@/data/muscles';
 import { addDays, dateKey, dayNum, diffDays, monthLong, relativeLabel, startOfWeek, todayKey } from '@/lib/date';
-import { getExercise } from '@/lib/exercise';
+import { getExercise, useExName } from '@/lib/exercise';
 import { createPastWorkout } from '@/lib/workout';
 import { haptic } from '@/lib/haptics';
-import { fmtDur, fmtVolume, isWorking, weekStreak, workoutsByDay } from '@/lib/stats';
+import { exerciseTotals, fmtDur, fmtVolume, isWorking, setsLine, weekStreak, workoutLabel, workoutsByDay } from '@/lib/stats';
 import type { Workout } from '@/store/data';
 import { alpha, fonts, useTheme } from '@/theme';
 import { monthCells, shiftMonth } from './MonthCalendar';
@@ -37,15 +37,16 @@ export function workoutGroups(w: Workout): GroupId[] {
 }
 
 /**
- * Training calendar for the home screen: this week at a glance (tap the month to open the whole
- * month), day cells shaded by volume, and the selected day's workouts right underneath.
+ * Training calendar for the home screen: the whole month (what you trained is written in each
+ * day), `YEAR` opens every day of the year, and the selected day's workouts are listed right
+ * underneath with every exercise and set.
  */
 export function ActivityCalendar({ list, goal }: { list: Workout[]; goal: number }) {
   const { c, accent, onAccent } = useTheme();
   const today = todayKey();
-  const [open, setOpen] = useState(false);
-  const [month, setMonth] = useState(today.slice(0, 7));
-  const [day, setDay] = useState(today);
+  const thisMonth = today.slice(0, 7);
+  const [month, setMonth] = useState(thisMonth);
+  const [day, setDay] = useState<string | null>(today);
 
   const byDay = useMemo(() => workoutsByDay(list), [list]);
   const maxVol = useMemo(() => {
@@ -56,67 +57,53 @@ export function ActivityCalendar({ list, goal }: { list: Workout[]; goal: number
   const streak = useMemo(() => weekStreak(list), [list]);
 
   const weekStart = startOfWeek(today);
-  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
-  const weekCount = weekDays.reduce((a, k) => a + (byDay[k]?.length ?? 0), 0);
+  const weekCount = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)).reduce((a, k) => a + (byDay[k]?.length ?? 0), 0);
 
+  const cells = monthCells(month);
   const rows: (string | null)[][] = [];
-  if (open) {
-    const cells = monthCells(month);
-    for (let i = 0; i < cells.length; i += 7) rows.push(cells.slice(i, i + 7));
-  } else rows.push(weekDays);
+  for (let i = 0; i < cells.length; i += 7) rows.push(cells.slice(i, i + 7));
 
-  const monthCount = list.filter((w) => dateKey(new Date(w.started_at)).startsWith(month)).length;
-  const [y, m] = (open ? month : today.slice(0, 7)).split('-').map(Number);
-  const dayList = byDay[day] ?? [];
+  const monthDays = Object.keys(byDay).filter((k) => k.startsWith(month));
+  const monthCount = monthDays.reduce((a, k) => a + byDay[k].length, 0);
+  const [y, m] = month.split('-').map(Number);
 
-  const pick = (k: string) => {
-    haptic.tap();
-    setDay(k);
+  const go = (n: number) => {
+    const next = shiftMonth(month, n);
+    if (next > thisMonth) return;
+    setMonth(next);
+    // jump to the latest training day of that month so the details below are never empty by accident
+    const trained = Object.keys(byDay).filter((k) => k.startsWith(next)).sort();
+    setDay(next === thisMonth ? today : (trained[trained.length - 1] ?? null));
   };
 
   return (
     <Animated.View layout={LinearTransition.springify().damping(20)}>
       <Card style={{ padding: 14 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          {open ? (
-            <Press tapHaptic hitSlop={8} onPress={() => setMonth(shiftMonth(month, -1))} style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}>
-              <Ionicons name="chevron-back" size={18} color={c.text} />
-            </Press>
-          ) : null}
-          <Press
-            tapHaptic
-            scaleTo={0.97}
-            onPress={() => {
-              setOpen(!open);
-              setMonth(today.slice(0, 7));
-            }}
-            style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}
-          >
+          <Press tapHaptic hitSlop={8} onPress={() => go(-1)} style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="chevron-back" size={18} color={c.text} />
+          </Press>
+          <View style={{ flex: 1 }}>
             <Txt variant="h2">
               {monthLong(new Date(y, m - 1, 1)).toUpperCase()}
               {y !== Number(today.slice(0, 4)) ? ` ${y}` : ''}
             </Txt>
-            <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={c.textDim} />
+          </View>
+          <Press tapHaptic hitSlop={8} disabled={month >= thisMonth} onPress={() => go(1)} style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center', opacity: month >= thisMonth ? 0.3 : 1 }}>
+            <Ionicons name="chevron-forward" size={18} color={c.text} />
           </Press>
-          {open ? (
-            <Press
-              tapHaptic
-              hitSlop={8}
-              disabled={month >= today.slice(0, 7)}
-              onPress={() => setMonth(shiftMonth(month, 1))}
-              style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center', opacity: month >= today.slice(0, 7) ? 0.3 : 1 }}
-            >
-              <Ionicons name="chevron-forward" size={18} color={c.text} />
-            </Press>
-          ) : (
-            <>
-              <Pill label={`${weekCount}/${goal} WEEK`} color={weekCount >= goal ? accent : c.textDim} />
-              {streak ? <Pill icon="flame" label={`${streak} WK`} color="#F59E0B" /> : null}
-            </>
-          )}
+          <Press
+            tapHaptic
+            scaleTo={0.94}
+            onPress={() => router.push('/year')}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: 28, paddingHorizontal: 10, borderRadius: 9, backgroundColor: alpha(accent, 0.12), borderWidth: 1, borderColor: alpha(accent, 0.35) }}
+          >
+            <Ionicons name="grid-outline" size={12} color={accent} />
+            <Text style={{ fontFamily: fonts.mono, fontSize: 10, letterSpacing: 1.2, color: accent }}>YEAR</Text>
+          </Press>
         </View>
 
-        <View style={{ flexDirection: 'row', gap: 6, marginTop: 12, marginBottom: 6 }}>
+        <View style={{ flexDirection: 'row', gap: 5, marginTop: 12, marginBottom: 6 }}>
           {DOW.map((d, i) => (
             <Text key={i} style={{ flex: 1, textAlign: 'center', fontFamily: fonts.mono, fontSize: 9, letterSpacing: 1.2, color: c.textFaint }}>
               {d}
@@ -124,27 +111,31 @@ export function ActivityCalendar({ list, goal }: { list: Workout[]; goal: number
           ))}
         </View>
 
-        <View style={{ gap: 6 }}>
+        <View style={{ gap: 5 }}>
           {rows.map((row, ri) => (
-            <View key={ri} style={{ flexDirection: 'row', gap: 6 }}>
+            <View key={ri} style={{ flexDirection: 'row', gap: 5 }}>
               {row.map((k, i) => {
-                if (!k) return <View key={`p${i}`} style={{ flex: 1, height: 40 }} />;
+                if (!k) return <View key={`p${i}`} style={{ flex: 1, height: 48 }} />;
                 const ws = byDay[k] ?? [];
                 const vol = ws.reduce((a, w) => a + w.volume, 0);
-                const t = ws.length ? 0.3 + 0.7 * Math.min(1, vol / maxVol) : 0;
+                const t = ws.length ? 0.45 + 0.55 * Math.min(1, vol / maxVol) : 0;
                 const sel = k === day;
                 const isToday = k === today;
                 const future = k > today;
-                const strong = t >= 0.6;
+                const strong = t >= 0.7;
+                const fg = ws.length ? (strong ? onAccent : c.text) : isToday ? accent : c.textDim;
                 return (
                   <Press
                     key={k}
-                    scaleTo={0.9}
+                    scaleTo={0.92}
                     disabled={future}
-                    onPress={() => pick(k)}
+                    onPress={() => {
+                      haptic.tap();
+                      setDay(k);
+                    }}
                     style={{
                       flex: 1,
-                      height: 40,
+                      height: 48,
                       borderRadius: 10,
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -154,15 +145,17 @@ export function ActivityCalendar({ list, goal }: { list: Workout[]; goal: number
                       opacity: future ? 0.3 : 1,
                     }}
                   >
-                    <Text style={{ fontFamily: fonts.semibold, fontSize: 14, color: ws.length ? (strong ? onAccent : c.text) : isToday ? accent : c.textDim }}>
-                      {dayNum(k)}
-                    </Text>
-                    {ws.length > 1 ? (
-                      <View style={{ position: 'absolute', bottom: 4, flexDirection: 'row', gap: 2 }}>
-                        {ws.slice(0, 3).map((w) => (
-                          <View key={w.id} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: strong ? onAccent : c.text }} />
-                        ))}
-                      </View>
+                    <Text style={{ fontFamily: fonts.semibold, fontSize: 14, color: fg }}>{dayNum(k)}</Text>
+                    {ws.length ? (
+                      <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.6}
+                        style={{ fontFamily: fonts.mono, fontSize: 8, letterSpacing: 0.3, color: fg, marginTop: 1, maxWidth: '92%' }}
+                      >
+                        {workoutLabel(ws[0].name)}
+                        {ws.length > 1 ? `+${ws.length - 1}` : ''}
+                      </Text>
                     ) : null}
                   </Press>
                 );
@@ -171,64 +164,103 @@ export function ActivityCalendar({ list, goal }: { list: Workout[]; goal: number
           ))}
         </View>
 
-        {open ? (
-          <Txt variant="label" color={c.textFaint} style={{ marginTop: 10, textAlign: 'center' }}>
-            {monthCount} WORKOUTS · DARKER = MORE VOLUME
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 }}>
+          <Txt variant="label" color={c.textFaint} style={{ flex: 1 }}>
+            {monthCount} WORKOUT{monthCount === 1 ? '' : 'S'}
+            {monthDays.length !== monthCount ? ` · ${monthDays.length} DAYS` : ''}
           </Txt>
-        ) : null}
+          <Pill label={`${weekCount}/${goal} WEEK`} color={weekCount >= goal ? accent : c.textDim} />
+          {streak ? <Pill icon="flame" label={`${streak} WK`} color="#F59E0B" /> : null}
+        </View>
 
         <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: c.border }}>
-          {dayList.length ? (
-            <View style={{ gap: 8 }}>
-              {dayList.map((w) => (
-                <DayWorkout key={w.id} w={w} />
-              ))}
-            </View>
-          ) : (
-            <Animated.View key={day} entering={FadeIn.duration(180)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Ionicons name={day === today ? 'flash-outline' : 'moon-outline'} size={16} color={c.textFaint} />
-              <Txt variant="small" color={c.textDim} style={{ flex: 1 }}>
-                {day === today ? 'Nothing logged today yet.' : `${relativeLabel(day)} — rest day.`}
-              </Txt>
-              {day < today ? (
-                <Press tapHaptic hitSlop={8} onPress={() => router.push(`/session/${createPastWorkout(day)}?log=1`)}>
-                  <Txt variant="label" color={accent}>
-                    + LOG
-                  </Txt>
-                </Press>
-              ) : null}
-            </Animated.View>
-          )}
+          {day ? <DayDetail day={day} workouts={byDay[day] ?? []} /> : <Txt variant="small" color={c.textDim}>No workouts in this month — tap a day to see details.</Txt>}
         </View>
       </Card>
     </Animated.View>
   );
 }
 
-function DayWorkout({ w }: { w: Workout }) {
+/**
+ * Everything done on one day: each workout with its totals, then every exercise with all of its
+ * sets (weight × reps). Tap a workout for the full session. Empty days offer `+ LOG`.
+ */
+export function DayDetail({ day, workouts }: { day: string; workouts: Workout[] }) {
   const { c, accent } = useTheme();
-  const groups = workoutGroups(w).slice(0, 4);
-  return (
-    <Animated.View entering={FadeIn.duration(180)}>
-      <Press scaleTo={0.98} onPress={() => router.push(`/session/${w.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <View style={{ width: 4, alignSelf: 'stretch', borderRadius: 2, backgroundColor: accent }} />
-        <View style={{ flex: 1 }}>
-          <Txt variant="title" numberOfLines={1}>
-            {w.name}
-          </Txt>
-          <Txt variant="label" color={c.textDim} style={{ marginTop: 3 }} numberOfLines={1}>
-            {fmtDur(w.duration_sec)} · {fmtVolume(w.volume)} KG · {w.sets_count} SETS
-            {w.prs_count ? ` · ${w.prs_count} PR` : ''}
-          </Txt>
-          {groups.length ? (
-            <Txt variant="small" color={c.textFaint} style={{ marginTop: 2 }} numberOfLines={1}>
-              {groups.map((g) => GROUP_NAME[g]).join(' · ')}
+  const exName = useExName();
+  const today = todayKey();
+
+  if (!workouts.length) {
+    return (
+      <Animated.View key={day} entering={FadeIn.duration(180)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Ionicons name={day === today ? 'flash-outline' : 'moon-outline'} size={16} color={c.textFaint} />
+        <Txt variant="small" color={c.textDim} style={{ flex: 1 }}>
+          {day === today ? 'Nothing logged today yet.' : `${relativeLabel(day)} — rest day.`}
+        </Txt>
+        {day < today ? (
+          <Press tapHaptic hitSlop={8} onPress={() => router.push(`/session/${createPastWorkout(day)}?log=1`)}>
+            <Txt variant="label" color={accent}>
+              + LOG
             </Txt>
-          ) : null}
-        </View>
-        <Ionicons name="chevron-forward" size={16} color={c.textFaint} />
-      </Press>
-    </Animated.View>
+          </Press>
+        ) : null}
+      </Animated.View>
+    );
+  }
+
+  return (
+    <View style={{ gap: 16 }}>
+      {workouts.map((w) => {
+        const groups = workoutGroups(w).slice(0, 4);
+        return (
+          <Animated.View key={w.id} entering={FadeIn.duration(180)}>
+            <Press scaleTo={0.985} onPress={() => router.push(`/session/${w.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={{ width: 4, alignSelf: 'stretch', borderRadius: 2, backgroundColor: accent }} />
+              <View style={{ flex: 1 }}>
+                <Txt variant="label" color={accent} style={{ marginBottom: 2 }}>
+                  {relativeLabel(day)}
+                </Txt>
+                <Txt variant="title" numberOfLines={1}>
+                  {w.name}
+                </Txt>
+                <Txt variant="label" color={c.textDim} style={{ marginTop: 3 }} numberOfLines={1}>
+                  {fmtDur(w.duration_sec)} · {fmtVolume(w.volume)} KG · {w.sets_count} SETS
+                  {w.prs_count ? ` · ${w.prs_count} PR` : ''}
+                </Txt>
+                {groups.length ? (
+                  <Txt variant="small" color={c.textFaint} style={{ marginTop: 2 }} numberOfLines={1}>
+                    {groups.map((g) => GROUP_NAME[g]).join(' · ')}
+                  </Txt>
+                ) : null}
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={c.textFaint} />
+            </Press>
+            <View style={{ marginTop: 10, gap: 9 }}>
+              {w.exercises.map((we) => {
+                const line = setsLine(we);
+                if (!line) return null;
+                const t = exerciseTotals(we);
+                return (
+                  <Press key={we.id} scaleTo={0.99} onPress={() => router.push(`/exercise/${we.exercise_id}`)}>
+                    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+                      <Txt variant="title" numberOfLines={1} style={{ flex: 1, fontSize: 14 }}>
+                        {exName(getExercise(we.exercise_id))}
+                      </Txt>
+                      <Txt variant="label" color={c.textFaint} style={{ fontSize: 9 }}>
+                        {t.sets} SETS · {t.reps} REPS
+                      </Txt>
+                    </View>
+                    <Txt variant="mono" color={c.textDim} style={{ marginTop: 2, fontSize: 12, lineHeight: 17 }}>
+                      {line}
+                    </Txt>
+                  </Press>
+                );
+              })}
+            </View>
+          </Animated.View>
+        );
+      })}
+    </View>
   );
 }
 

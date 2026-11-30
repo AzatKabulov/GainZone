@@ -16,6 +16,7 @@ import { confirm, openMenu } from '@/lib/menu';
 import { setPickHandler } from '@/lib/pick';
 import { fmtKg } from '@/lib/stats';
 import { linkWithNext, normalizeSupersets, supersetInfo, unlink, type SupersetInfo } from '@/lib/superset';
+import { swapSuggestions } from '@/lib/swaps';
 import { startOrAsk, startWorkout } from '@/lib/workout';
 import { useData, uuid, type TemplateExercise, type TemplateSet } from '@/store/data';
 import { useFx } from '@/store/fx';
@@ -176,7 +177,7 @@ function RoutineExercise({
       {
         label: 'Replace exercise',
         onPress: () => {
-          setPickHandler((ids) => onChange((x) => ({ ...x, exercise_id: ids[0] })), { multi: false, title: 'REPLACE' });
+          setPickHandler((ids) => onChange((x) => ({ ...x, exercise_id: ids[0] })), { multi: false, title: 'REPLACE', suggest: swapSuggestions(t.exercise_id, null) });
           router.push('/pick');
         },
       },
