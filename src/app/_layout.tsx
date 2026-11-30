@@ -15,6 +15,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { FxHost } from '@/components/FxHost';
 import { MenuHost } from '@/components/MenuHost';
+import { WorkoutOverlay } from '@/components/WorkoutScreen';
 import { WorkoutEngine } from '@/components/WorkoutEngine';
 import { useActive } from '@/store/active';
 import { startAuth, useAuth } from '@/store/auth';
@@ -89,8 +90,7 @@ export default function RootLayout() {
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.c.bg } }}>
           <Stack.Protected guard={signedIn}>
             <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="workout" options={{ presentation: 'transparentModal', animation: 'none', contentStyle: { backgroundColor: 'transparent' } }} />
-            <Stack.Screen name="routine/[id]" options={sheet} />
+                        <Stack.Screen name="routine/[id]" options={sheet} />
             <Stack.Screen name="pick" options={sheet} />
             <Stack.Screen name="exercise/[id]" options={sheet} />
             <Stack.Screen name="exercise-new" options={sheet} />
@@ -106,6 +106,7 @@ export default function RootLayout() {
             <Stack.Screen name="sign-in" options={{ animation: 'fade' }} />
           </Stack.Protected>
         </Stack>
+        {signedIn ? <WorkoutOverlay /> : null}
         <WorkoutEngine />
         <FxHost />
         <MenuHost />

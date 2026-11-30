@@ -68,6 +68,16 @@ export const ExerciseBlock = memo(function ExerciseBlock({
   const pinned = pinnedNote(templateId, we.exercise_id);
   // the note is typed right in the workout: tap Note, start typing on the line below
   const [editingNote, setEditingNote] = useState(false);
+  // every press of Note starts a new line under what you already wrote today
+  const [noteSel, setNoteSel] = useState<{ start: number; end: number } | undefined>();
+  const startNote = () => {
+    let t = we.note.replace(/[ \t]+$/, '');
+    if (t && !t.endsWith('\n')) t = `${t}\n`;
+    if (t !== we.note) setExerciseNote(we.id, t);
+    // the cursor goes to the end, on the fresh line
+    setNoteSel({ start: t.length, end: t.length });
+    setEditingNote(true);
+  };
   const tpl = useData((s) => (templateId ? s.templates[templateId] : undefined));
   const tplEx = tpl?.exercises.find((e) => e.exercise_id === we.exercise_id);
   const isPinned = !!tplEx?.note && tplEx.note === we.note.trim();
@@ -161,7 +171,7 @@ export const ExerciseBlock = memo(function ExerciseBlock({
       {/* Rest / Note buttons */}
       <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 16, marginTop: 12 }}>
         <Chip icon="timer-outline" label={`Rest: ${we.rest ? fmtRestLong(we.rest) : 'OFF'}`} active={we.rest > 0} onPress={() => onRest(we.id)} />
-        <Chip icon={we.note ? 'document-text' : 'document-text-outline'} label="Note" active={!!we.note || editingNote} onPress={() => setEditingNote((v) => !v)} />
+        <Chip icon={we.note ? 'document-text' : 'document-text-outline'} label="Note" active={!!we.note || editingNote} onPress={startNote} />
         {split ? <Chip icon="git-compare-outline" label="L / R" active onPress={() => setSplit(we.id, false)} /> : null}
       </View>
 
@@ -174,19 +184,24 @@ export const ExerciseBlock = memo(function ExerciseBlock({
                 <TextInput
                   autoFocus
                   multiline
-                  submitBehavior="blurAndSubmit"
-                  returnKeyType="done"
                   value={we.note}
+                  selection={noteSel}
+                  onSelectionChange={() => noteSel && setNoteSel(undefined)}
                   onChangeText={(t) => setExerciseNote(we.id, t)}
-                  onBlur={() => setEditingNote(false)}
-                  placeholder="Note for today"
+                  onBlur={() => {
+                    setEditingNote(false);
+                    const t = we.note.replace(/\s+$/, '');
+                    if (t !== we.note) setExerciseNote(we.id, t);
+                  }}
+                  inputAccessoryViewID={Platform.OS === 'ios' ? KB_ACCESSORY : undefined}
+                  placeholder="Note"
                   placeholderTextColor={c.textFaint}
                   selectionColor={accent}
                   keyboardAppearance={isDark ? 'dark' : 'light'}
                   style={{ flex: 1, padding: 0, margin: 0, fontFamily: fonts.body, fontSize: 15, lineHeight: 20, color: c.text }}
                 />
               ) : (
-                <Press onPress={() => setEditingNote(true)} scaleTo={0.99} style={{ flex: 1 }}>
+                <Press onPress={() => (setNoteSel({ start: we.note.length, end: we.note.length }), setEditingNote(true))} scaleTo={0.99} style={{ flex: 1 }}>
                   <Text style={{ fontFamily: fonts.body, fontSize: 15, lineHeight: 20, color: c.text }}>{we.note}</Text>
                 </Press>
               )}

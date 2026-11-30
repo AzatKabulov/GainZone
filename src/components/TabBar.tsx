@@ -1,17 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
-import { router } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import Animated, { FadeInDown, FadeOutDown, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeOutDown, useAnimatedStyle, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { haptic } from '@/lib/haptics';
 import { fmtElapsed } from '@/lib/stats';
 import { useNow } from '@/lib/useNow';
+import { mountWorkout, openWorkout, unmountIfClosed, WORKOUT_H, WORKOUT_SPRING, workoutY } from '@/lib/workoutSheet';
 import { useActive } from '@/store/active';
 import { alpha, fonts, useTheme } from '@/theme';
 import { StartSheet } from './StartSheet';
@@ -57,7 +57,7 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
                   live={live}
                   onPress={() => {
                     haptic.medium();
-                    if (useActive.getState().workout) router.push('/workout');
+                    if (useActive.getState().workout) openWorkout();
                     else setStartOpen(true);
                   }}
                 />
@@ -125,47 +125,44 @@ function WorkoutButton({ live, onPress }: { live: boolean; onPress: () => void }
   );
 }
 
-let lastOpen = 0;
-
 /** "Workout in progress" strip above the tab bar — tap to jump back in. */
 function LiveBar() {
   const { c, accent, onAccent } = useTheme();
   const w = useActive((s) => s.workout);
   const rest = useActive((s) => s.rest);
   const now = useNow(1000);
-  // grab the strip and swipe it up to open the workout
-  const lift = useSharedValue(0);
-  const open = () => {
-    // one open per gesture (a swipe can also end in a tap on the web)
-    const t = Date.now();
-    if (t - lastOpen < 800) return;
-    lastOpen = t;
-    haptic.light();
-    router.push('/workout');
-  };
+  // grab the strip and drag it up: the workout page rises from the bottom under your finger
   const swipeUp = usePanGesture({
     activeOffsetY: [-8, 10000],
     failOffsetX: [-30, 30],
+    onActivate: () => {
+      'worklet';
+      scheduleOnRN(mountWorkout);
+    },
     onUpdate: (e) => {
       'worklet';
-      lift.set(Math.min(0, e.translationY) / 2);
+      workoutY.set(Math.max(0, Math.min(WORKOUT_H, WORKOUT_H + e.translationY)));
     },
     onDeactivate: (e) => {
       'worklet';
-      if (e.translationY < -36 || e.velocityY < -450) scheduleOnRN(open);
-      lift.set(withSpring(0, { damping: 22, stiffness: 300 }));
+      if (workoutY.value < WORKOUT_H * 0.75 || e.velocityY < -450) {
+        workoutY.set(withSpring(0, { ...WORKOUT_SPRING, velocity: e.velocityY }));
+      } else {
+        workoutY.set(withSpring(WORKOUT_H, { ...WORKOUT_SPRING, velocity: e.velocityY }, () => scheduleOnRN(unmountIfClosed)));
+      }
     },
   });
-  const liftStyle = useAnimatedStyle(() => ({ transform: [{ translateY: lift.value }] }));
   if (!w) return null;
   const elapsed = (now - Date.parse(w.started_at)) / 1000;
   const restLeft = rest ? Math.max(0, Math.ceil((rest.endsAt - now) / 1000)) : 0;
   return (
     <Animated.View entering={FadeInDown.duration(260)} exiting={FadeOutDown.duration(200)} style={styles.liveWrap}>
       <GestureDetector gesture={swipeUp}>
-      <Animated.View style={liftStyle}>
       <Pressable
-        onPress={open}
+        onPress={() => {
+          haptic.light();
+          openWorkout();
+        }}
         style={{
           flexDirection: 'row',
           alignItems: 'center',
@@ -196,7 +193,6 @@ function LiveBar() {
           <Text style={{ fontFamily: fonts.display, fontSize: 16, letterSpacing: 1.2, color: onAccent, marginTop: 2 }}>RESUME</Text>
         </View>
       </Pressable>
-      </Animated.View>
       </GestureDetector>
     </Animated.View>
   );
