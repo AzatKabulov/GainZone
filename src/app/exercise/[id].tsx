@@ -5,15 +5,14 @@ import { ScrollView, Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Body3D } from '@/components/Body3D';
 import { LineChart } from '@/components/charts';
 import { FxHost } from '@/components/FxHost';
-import { exerciseColors, SheetHeader, Stat, useBodyPalette } from '@/components/kit';
+import { SheetHeader, Stat } from '@/components/kit';
 import { Button, Card, Chip, ProgressBar, Section, Txt } from '@/components/ui';
 import { muscleBreakdown } from '@/data/exercises';
 import { EQUIP_NAME } from '@/data/exerciseTypes';
-import { GROUP_NAME, MUSCLES, type MuscleId } from '@/data/muscles';
-import { exIllustration, exName, useExercise } from '@/lib/exercise';
+import { GROUP_NAME, MUSCLES } from '@/data/muscles';
+import { exGif, exName, MEDIA_CREDIT, useExercise } from '@/lib/exercise';
 import { haptic } from '@/lib/haptics';
 import { confirm } from '@/lib/menu';
 import { bestSet, e1rm, exerciseRecords, exerciseSessions, finishedWorkouts, fmtKg, fmtSetValue, fmtVolume, isWorking, setReps, topReps } from '@/lib/stats';
@@ -26,16 +25,12 @@ import { goBack } from '@/lib/nav';
 
 type Metric = 'e1rm' | 'weight' | 'volume' | 'reps';
 
-const BACK_SIDE: MuscleId[] = ['lats', 'upper_back', 'lower_back', 'triceps', 'delts_rear', 'glutes', 'hamstrings', 'traps', 'calves'];
-const LOWER: MuscleId[] = ['glutes', 'quads', 'hamstrings', 'adductors', 'calves'];
-
 export default function ExerciseScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { c, accent } = useTheme();
-  const palette = useBodyPalette();
   const insets = useSafeAreaInsets();
   const ex = useExercise(id);
-  const illu = exIllustration(ex.id);
+  const gif = exGif(ex.id);
   const live = useActive((st) => st.workout);
   const workouts = useData((s) => s.workouts);
   const sessions = useMemo(() => exerciseSessions(finishedWorkouts(workouts), id), [workouts, id]);
@@ -43,13 +38,6 @@ export default function ExerciseScreen() {
   const breakdown = muscleBreakdown(ex);
   const weighted = ex.type === 'weight_reps' || ex.type === 'bw_reps';
   const [metric, setMetric] = useState<Metric>(weighted ? 'e1rm' : 'reps');
-  const [scrollOn, setScrollOn] = useState(true);
-  const [sel, setSel] = useState<MuscleId | null>(null);
-
-  const colors = useMemo(() => exerciseColors(ex, accent, palette.idle), [ex, accent, palette.idle]);
-  const back = breakdown.reduce((a, m) => a + (BACK_SIDE.includes(m.id) ? m.pct : 0), 0) > 50;
-  const lower = breakdown.reduce((a, m) => a + (LOWER.includes(m.id) ? m.pct : 0), 0) > 50;
-  const startAngle = back ? Math.PI - 0.35 : 0.35;
 
   const chart = useMemo(
     () =>
@@ -72,38 +60,19 @@ export default function ExerciseScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bgElevated }}>
       <SheetHeader kicker={`${GROUP_NAME[ex.group].toUpperCase()} · ${EQUIP_NAME[ex.equip].toUpperCase()}`} title={exName(ex).toUpperCase()} onClose={() => goBack()} />
-      <ScrollView scrollEnabled={scrollOn} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 30 }}>
-        {illu ? (
-          <View style={{ aspectRatio: 1, maxHeight: 360, alignSelf: 'center', width: '100%', borderRadius: 20, overflow: 'hidden', backgroundColor: '#F2EEE6', marginBottom: 12 }}>
-            <Image source={illu} style={{ flex: 1 }} contentFit="contain" transition={150} />
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 30 }}>
+        {gif ? (
+          <View style={{ marginBottom: 12 }}>
+            <View style={{ height: 260, width: '100%', borderRadius: 20, overflow: 'hidden', backgroundColor: '#FFFFFF' }}>
+              <Image source={gif} style={{ flex: 1 }} contentFit="contain" transition={150} />
+            </View>
+            <Txt variant="label" color={c.textFaint} style={{ textAlign: 'center', marginTop: 6, fontSize: 9 }}>
+              {MEDIA_CREDIT.toUpperCase()}
+            </Txt>
           </View>
         ) : null}
-        <View style={{ height: illu ? 320 : 380, borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: c.border, backgroundColor: c.surface }}>
-          <Body3D
-            colors={colors}
-            palette={palette}
-            ring={accent}
-            background={c.surface}
-            selected={sel}
-            onSelect={(m) => {
-              if (m) haptic.tap();
-              setSel(m && ex.m[m] ? m : null);
-            }}
-            initialAngle={startAngle}
-            focus={ex.group === 'cardio' ? 'full' : lower ? 'lower' : 'upper'}
-            onInteract={(a) => setScrollOn(!a)}
-            style={{ flex: 1 }}
-          />
-          {sel ? (
-            <View pointerEvents="none" style={{ position: 'absolute', left: 12, top: 12, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, backgroundColor: alpha(c.bg, 0.8) }}>
-              <Text style={{ fontFamily: fonts.mono, fontSize: 11, letterSpacing: 1.2, color: c.text }}>
-                {MUSCLES[sel].en.toUpperCase()} · {ex.m[sel]}%
-              </Text>
-            </View>
-          ) : null}
-        </View>
 
-        <Section label="MUSCLES" count={breakdown.length} style={{ marginTop: 20, marginBottom: 12 }} />
+        <Section label="MUSCLES" count={breakdown.length} style={{ marginTop: gif ? 8 : 12, marginBottom: 12 }} />
         <Card style={{ gap: 12 }}>
           {breakdown.map((m, i) => (
             <Animated.View key={m.id} entering={FadeInDown.delay(i * 40).duration(320)}>
