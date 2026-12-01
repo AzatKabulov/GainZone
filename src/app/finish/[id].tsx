@@ -5,13 +5,12 @@ import { ScrollView, Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Body3D } from '@/components/Body3D';
 import { DurationSheet } from '@/components/DurationSheet';
 import { Delta } from '@/components/charts';
 import { FxHost } from '@/components/FxHost';
-import { FieldLabel, heatColors, Stat, useBodyPalette } from '@/components/kit';
+import { FieldLabel, heatColors, Stat } from '@/components/kit';
 import { Button, Card, Input, Press, Section, Txt } from '@/components/ui';
-import { MUSCLE_IDS, MUSCLES, type MuscleId } from '@/data/muscles';
+import { MUSCLE_IDS, MUSCLES } from '@/data/muscles';
 import { todayKey } from '@/lib/date';
 import { getExercise, useExName } from '@/lib/exercise';
 import { haptic } from '@/lib/haptics';
@@ -43,8 +42,6 @@ function sessionHeat(sets: number): 0 | 1 | 2 | 3 {
 export default function FinishScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { c, accent, isDark } = useTheme();
-  const palette = useBodyPalette();
-  const [scrollOn, setScrollOn] = useState(true);
   const [durOpen, setDurOpen] = useState(false);
   const insets = useSafeAreaInsets();
   const w = useData((s) => s.workouts[id]);
@@ -71,11 +68,6 @@ export default function FinishScreen() {
 
   if (!w || !data) return null;
   const heat = heatColors(isDark);
-  const colors: Partial<Record<MuscleId, string>> = {};
-  for (const m of MUSCLE_IDS) {
-    const h = sessionHeat(data.muscles[m].sets);
-    if (h) colors[m] = heat[h];
-  }
   const worked = MUSCLE_IDS.filter((m) => data.muscles[m].sets > 0).sort((a, b) => data.muscles[b].sets - data.muscles[a].sets);
   const volDelta = data.prev && data.prev.volume > 0 ? ((w.volume - data.prev.volume) / data.prev.volume) * 100 : null;
   const changed = routineChanged(w.template_id, w.id);
@@ -101,7 +93,7 @@ export default function FinishScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <ScrollView scrollEnabled={scrollOn} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 30 }}>
+      <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 30 }}>
         <Animated.View entering={FadeInDown.duration(450)}>
           <Txt variant="label" color={accent}>
             WORKOUT COMPLETE
@@ -156,10 +148,7 @@ export default function FinishScreen() {
         <Animated.View entering={FadeInDown.delay(200).duration(450)}>
           <Section label="MUSCLES WORKED" count={worked.length} style={{ marginTop: 24, marginBottom: 12 }} />
           <Card>
-            <View style={{ height: 330, marginHorizontal: -16, marginVertical: -16, borderRadius: 16, overflow: 'hidden' }}>
-              <Body3D colors={colors} palette={palette} ring={accent} background={c.surface} autoRotate onInteract={(a) => setScrollOn(!a)} style={{ flex: 1 }} />
-            </View>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {worked.map((m) => (
                 <View key={m} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 9, height: 28, borderRadius: 8, backgroundColor: c.surface2, borderWidth: 1, borderColor: c.border }}>
                   <View style={{ width: 8, height: 8, borderRadius: 2, backgroundColor: heat[sessionHeat(data.muscles[m].sets)] }} />

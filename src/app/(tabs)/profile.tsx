@@ -4,12 +4,12 @@ import { useMemo } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
 import { LineChart } from '@/components/charts';
-import { Stat } from '@/components/kit';
+import { ExerciseThumb, Stat } from '@/components/kit';
 import { YearCard } from '@/components/YearCalendar';
 import { BUILD } from '@/lib/build';
 import { Button, Card, IconBtn, Press, ProgressBar, Screen, ScreenTitle, Section, TAB_BAR_SPACE, Txt } from '@/components/ui';
 import { addDays, dateKey, diffDays, monthShort, startOfWeek, todayKey } from '@/lib/date';
-import { getExercise, useExName } from '@/lib/exercise';
+import { getExercise, MEDIA_CREDIT, useExName } from '@/lib/exercise';
 import { bmi, metricsSorted, useProfile } from '@/lib/profile';
 import { liftTrends, milestones, PR_LABEL, recentPRs } from '@/lib/records';
 import { finishedWorkouts, fmtKg, fmtVolume, weekStreak, workoutsByDay } from '@/lib/stats';
@@ -140,9 +140,7 @@ export default function ProfileScreen() {
                 const ago = diffDays(dateKey(new Date(p.at)), today);
                 return (
                   <Press key={p.exerciseId} scaleTo={0.985} onPress={() => router.push(`/exercise/${p.exerciseId}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderTopColor: c.border }}>
-                    <View style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: alpha('#F5C542', 0.14), alignItems: 'center', justifyContent: 'center' }}>
-                      <Ionicons name="trophy" size={16} color="#F5C542" />
-                    </View>
+                    <ExerciseThumb ex={getExercise(p.exerciseId)} size={36} />
                     <View style={{ flex: 1 }}>
                       <Txt variant="title" numberOfLines={1} style={{ fontSize: 15 }}>
                         {exName(getExercise(p.exerciseId))}
@@ -166,7 +164,7 @@ export default function ProfileScreen() {
             <Card style={{ paddingVertical: 4 }}>
               {lifts.map((l, i) => (
                 <Press key={l.exerciseId} scaleTo={0.985} onPress={() => router.push(`/exercise/${l.exerciseId}`)} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderTopColor: c.border, gap: 10 }}>
-                  <Text style={{ fontFamily: fonts.display, fontSize: 18, color: accent, width: 20 }}>{i + 1}</Text>
+                  <ExerciseThumb ex={getExercise(l.exerciseId)} size={34} />
                   <Txt variant="title" style={{ flex: 1, fontSize: 15 }} numberOfLines={1}>
                     {exName(getExercise(l.exerciseId))}
                   </Txt>
@@ -243,6 +241,9 @@ export default function ProfileScreen() {
         <Button label="FULL STATISTICS" icon="stats-chart" variant="outline" onPress={() => router.push('/stats')} style={{ marginTop: 22 }} />
         <Txt variant="label" color={c.textFaint} style={{ textAlign: 'center', marginTop: 18, fontSize: 9 }}>
           GAINZONE · BUILD {BUILD}
+        </Txt>
+        <Txt variant="label" color={c.textFaint} style={{ textAlign: 'center', marginTop: 6, fontSize: 9 }}>
+          EXERCISE ANIMATIONS {MEDIA_CREDIT.toUpperCase()}
         </Txt>
       </ScrollView>
     </Screen>

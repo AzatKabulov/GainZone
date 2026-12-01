@@ -4,10 +4,9 @@ import { type ReactNode } from 'react';
 import { Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import type { ExerciseDef } from '@/data/exerciseTypes';
-import { HEAT_COLORS, HEAT_COLORS_LIGHT, HEAT_LABEL, type HeatLevel, type MuscleId } from '@/data/muscles';
-import { exImage, hasIllustration } from '@/lib/exercise';
+import { HEAT_COLORS, HEAT_COLORS_LIGHT, HEAT_LABEL, type HeatLevel } from '@/data/muscles';
+import { exImage } from '@/lib/exercise';
 import { alpha, fonts, useTheme } from '@/theme';
-import { DARK_BODY, LIGHT_BODY } from './Body3D';
 import { Press, Txt } from './ui';
 
 export function SheetHeader({
@@ -132,11 +131,10 @@ export function HeatLegend({ compact }: { compact?: boolean }) {
   );
 }
 
-/** Round exercise thumbnail: drawn illustration, or the 3D muscle render (custom exercises get an icon). */
+/** Round exercise thumbnail: still frame of the demo animation (custom exercises get an icon). */
 export function ExerciseThumb({ ex, size = 48 }: { ex: ExerciseDef; size?: number }) {
   const { c } = useTheme();
   const img = exImage(ex.id);
-  const drawn = hasIllustration(ex.id);
   return (
     <View
       style={{
@@ -144,8 +142,8 @@ export function ExerciseThumb({ ex, size = 48 }: { ex: ExerciseDef; size?: numbe
         height: size,
         borderRadius: size / 2,
         overflow: 'hidden',
-        backgroundColor: drawn ? '#F2EEE6' : c.surface2,
-        borderWidth: drawn ? 0 : 1,
+        backgroundColor: img ? '#FFFFFF' : c.surface2,
+        borderWidth: img ? 0 : 1,
         borderColor: c.border,
         alignItems: 'center',
         justifyContent: 'center',
@@ -158,23 +156,6 @@ export function ExerciseThumb({ ex, size = 48 }: { ex: ExerciseDef; size?: numbe
       )}
     </View>
   );
-}
-
-/** Body colours for the 3D figure in the current theme. */
-export function useBodyPalette() {
-  const { isDark } = useTheme();
-  return isDark ? DARK_BODY : LIGHT_BODY;
-}
-
-/** Primary muscles in the accent, secondary dimmed. */
-export function exerciseColors(ex: ExerciseDef, accent: string, idle: string): Partial<Record<MuscleId, string>> {
-  const out: Partial<Record<MuscleId, string>> = {};
-  for (const [m, v] of Object.entries(ex.m) as [MuscleId, number][]) {
-    if (v >= 25) out[m] = accent;
-    else if (v >= 10) out[m] = mix(idle, accent, 0.5);
-    else if (v > 0) out[m] = mix(idle, accent, 0.22);
-  }
-  return out;
 }
 
 export function mix(a: string, b: string, t: number): string {
