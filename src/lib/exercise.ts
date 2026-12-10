@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 
 import { BUILTIN_BY_ID, BUILTIN_EXERCISES, type ExerciseDef } from '@/data/exercises';
-import { EXERCISE_ILLUSTRATIONS } from '@/data/exerciseIllustrations';
 import { EXERCISE_THUMBS } from '@/data/exerciseThumbs';
 import { useData, type CustomExercise } from '@/store/data';
 
@@ -66,19 +65,9 @@ export function useExName() {
   return exName;
 }
 
-/** Small picture for lists: the drawn illustration when there is one, else null (custom exercises get an icon). */
+/** Small picture for lists: a still of the animation (null for exercises without one). */
 export function exImage(id: string): number | null {
-  return EXERCISE_THUMBS[id] ?? EXERCISE_ILLUSTRATIONS[id]?.thumb ?? null;
-}
-
-/** Large drawn illustration of the movement (null until one exists for this exercise). */
-export function exIllustration(id: string): number | null {
-  return EXERCISE_ILLUSTRATIONS[id]?.full ?? null;
-}
-
-/** true when exImage() is a drawn illustration (light background) rather than a 3D render. */
-export function hasIllustration(id: string): boolean {
-  return !!EXERCISE_THUMBS[id] || !!EXERCISE_ILLUSTRATIONS[id];
+  return EXERCISE_THUMBS[id] ?? null;
 }
 
 export const LOG_COLS: Record<ExerciseDef['type'], [string, string]> = {

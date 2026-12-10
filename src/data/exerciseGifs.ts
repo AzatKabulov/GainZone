@@ -1,5 +1,5 @@
 // Animated demos from hasaneyldrm/exercises-dataset (media © Gym visual — https://gymvisual.com/, 180×180).
-// Exercises without an entry fall back to the start/end photos in exerciseDemos.ts.
+// Exercises without an entry (rowing, stair climber, glute kickback) show no demo.
 export const EXERCISE_GIFS: Record<string, number> = {
   'ab_wheel': require('../../assets/exgif/ab_wheel.gif'), // wheel rollerout
   'arnold_press': require('../../assets/exgif/arnold_press.gif'), // dumbbell arnold press
@@ -165,4 +165,11 @@ export const EXERCISE_GIFS: Record<string, number> = {
   'wrist_curl': require('../../assets/exgif/wrist_curl.gif'), // barbell wrist curl
   'wrist_roller': require('../../assets/exgif/wrist_roller.gif'), // wrist rollerer
   'zottman_curl': require('../../assets/exgif/zottman_curl.gif'), // dumbbell zottman curl
+  'machine_fly': require('../../assets/exgif/machine_fly.gif'), // cable middle fly
+  'pec_deck': require('../../assets/exgif/pec_deck.gif'), // cable standing fly
+  'lying_db_curl': require('../../assets/exgif/lying_db_curl.gif'), // dumbbell lying supine curl
+  'machine_preacher_curl': require('../../assets/exgif/machine_preacher_curl.gif'), // dumbbell preacher curl
+  'bayesian_curl': require('../../assets/exgif/bayesian_curl.gif'), // cable curl
+  'nordic_curl': require('../../assets/exgif/nordic_curl.gif'), // inverse leg curl (bench support)
+  'smith_calf_raise': require('../../assets/exgif/smith_calf_raise.gif'), // smith standing leg calf raise
 };

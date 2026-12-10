@@ -5,7 +5,7 @@ import { Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import type { ExerciseDef } from '@/data/exerciseTypes';
 import { HEAT_COLORS, HEAT_COLORS_LIGHT, HEAT_LABEL, type HeatLevel } from '@/data/muscles';
-import { exImage, hasIllustration } from '@/lib/exercise';
+import { exImage } from '@/lib/exercise';
 import { alpha, fonts, useTheme } from '@/theme';
 import { Press, Txt } from './ui';
 
@@ -131,11 +131,10 @@ export function HeatLegend({ compact }: { compact?: boolean }) {
   );
 }
 
-/** Round exercise thumbnail: drawn illustration, or the 3D muscle render (custom exercises get an icon). */
+/** Round exercise thumbnail: still of the exercise animation (others get an icon). */
 export function ExerciseThumb({ ex, size = 48 }: { ex: ExerciseDef; size?: number }) {
   const { c } = useTheme();
   const img = exImage(ex.id);
-  const drawn = hasIllustration(ex.id);
   return (
     <View
       style={{
@@ -143,8 +142,8 @@ export function ExerciseThumb({ ex, size = 48 }: { ex: ExerciseDef; size?: numbe
         height: size,
         borderRadius: size / 2,
         overflow: 'hidden',
-        backgroundColor: drawn ? '#F2EEE6' : c.surface2,
-        borderWidth: drawn ? 0 : 1,
+        backgroundColor: img ? '#FFFFFF' : c.surface2,
+        borderWidth: img ? 0 : 1,
         borderColor: c.border,
         alignItems: 'center',
         justifyContent: 'center',
