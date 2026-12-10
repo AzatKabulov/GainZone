@@ -73,3 +73,5 @@ Expo SDK 58 · React Native 0.88 · React 19 · Expo Router · Zustand (persiste
 1. **База (один раз).** Supabase → проект *ZONE (тот же, что у GrindZone) → SQL Editor → вставить содержимое `supabase/migrations/20261126150000_gainzone_core_schema.sql` → Run. Пока это не сделано, всё хранится на телефоне и само загрузится в облако после.
 2. **Вход.** Тот же email и пароль, что и в GrindZone (или «Continue offline»).
 3. **Открыть в Expo Go.** Войти в Expo Go под аккаунтом `azatkabulov`, отсканировать QR выше камерой iPhone или открыть ссылку `exp://u.expo.dev/10b59227-b7c4-433a-a8a9-95a95e3cc525?channel-name=main&runtime-version=exposdk:58.0.0`. Всегда открывается последняя опубликованная версия — компьютер не нужен.
+
+Exercise animations: [hasaneyldrm/exercises-dataset](https://github.com/hasaneyldrm/exercises-dataset) (MIT for data; media © [Gym visual](https://gymvisual.com/), redistributed there at 180×180 with permission — keep the attribution; get your own Gym visual licence before publishing the app in a store). Files in `assets/exgif/`, mapping in `src/data/exerciseGifs.ts`.
