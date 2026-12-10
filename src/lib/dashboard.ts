@@ -22,6 +22,7 @@ export interface DashSection {
 
 /** Default order. A new section only has to be added here (and rendered in the dashboard screen). */
 export const DASH_SECTIONS: DashSection[] = [
+  { id: 'year', title: 'Activity Calendar', icon: 'calendar-outline' },
   { id: 'weekly', title: 'Weekly Workouts', icon: 'barbell-outline' },
   {
     id: 'insights',
@@ -44,7 +45,9 @@ export function orderedSections(order: string[]): DashSection[] {
     const s = byId.get(id);
     if (s && !out.includes(s)) out.push(s);
   }
-  for (const s of DASH_SECTIONS) if (!out.includes(s)) out.push(s);
+  DASH_SECTIONS.forEach((s, i) => {
+    if (!out.includes(s)) out.splice(Math.min(i, out.length), 0, s);
+  });
   return out;
 }
 

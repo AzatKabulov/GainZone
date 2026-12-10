@@ -8,13 +8,13 @@ import { Alert, Platform, ScrollView, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { fmtRest, REST_PRESETS } from '@/components/ExerciseBlock';
-import { ANATOMY_CREDIT } from '@/components/Body3D';
 import { BUILD } from '@/lib/build';
 import { FxHost } from '@/components/FxHost';
 import { FieldLabel, SheetHeader } from '@/components/kit';
 import { Button, Card, Chip, Input, Press, Section, Txt, type IconName } from '@/components/ui';
 import { fmtClock, isoToKey, relativeLabel, todayKey } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
+import { addDemoData, hasDemoData, removeDemoData } from '@/lib/demo';
 import { openMenu } from '@/lib/menu';
 import { saveProfile, useProfile } from '@/lib/profile';
 import { ensureNotificationPermission } from '@/lib/rest';
@@ -39,6 +39,7 @@ export default function SettingsScreen() {
   const settings = useSettings();
   const session = useAuth((s) => s.session);
   const sync = useSync();
+  const hasDemo = useData((st) => (st.workouts, st.metrics, hasDemoData()));
   const dirtyCount = useData((s) => Object.keys(s.dirty).length);
   const profile = useProfile();
   const [name, setName] = useState(profile?.name || settings.name);
@@ -274,11 +275,38 @@ export default function SettingsScreen() {
             </Card>
           )}
           <Button label="EXPORT BACKUP (JSON)" icon="download-outline" variant="outline" small onPress={exportData} style={{ marginTop: 12 }} />
+          {hasDemo ? (
+            <Button
+              label="REMOVE SAMPLE DATA"
+              icon="trash-outline"
+              variant="outline"
+              small
+              onPress={() => {
+                removeDemoData();
+                haptic.warning();
+                useFx.getState().info('SAMPLE DATA REMOVED', 'Your own workouts were not touched.');
+              }}
+              style={{ marginTop: 8 }}
+            />
+          ) : (
+            <Button
+              label="ADD 1 MONTH OF SAMPLE DATA"
+              icon="flask-outline"
+              variant="outline"
+              small
+              onPress={() => {
+                const n = addDemoData();
+                haptic.success();
+                useFx.getState().info('SAMPLE DATA ADDED', `${n} workouts and bodyweight for the last 30 days.`);
+              }}
+              style={{ marginTop: 8 }}
+            />
+          )}
         </View>
 
         <Button label={session ? 'SIGN OUT' : 'EXIT OFFLINE MODE'} icon="log-out-outline" variant="danger" onPress={doSignOut} />
         <Txt variant="label" color={c.textFaint} style={{ textAlign: 'center' }}>
-          GAINZONE v{Constants.expoConfig?.version ?? '1.0.0'} · BUILD {BUILD}{'\n'}{ANATOMY_CREDIT.toUpperCase()}
+          GAINZONE v{Constants.expoConfig?.version ?? '1.0.0'} · BUILD {BUILD}
         </Txt>
       </ScrollView>
       <FxHost inSheet />

@@ -1,7 +1,7 @@
 <h1 align="center">GAINZONE.</h1>
 
 <p align="center">
-  <b>A local-first workout tracker for iPhone — routines, live logging with rest timer, PRs, history calendar, stats and a 3D muscle map.</b><br />
+  <b>A local-first workout tracker for iPhone — routines, live logging with rest timer, PRs, history calendar, stats and stats.</b><br />
   Part of the *ZONE family (GrindZone · GainZone). Built with Expo SDK 58, React Native 0.88, TypeScript and Supabase.
 </p>
 
@@ -11,7 +11,7 @@
 
 | Area | What it does |
 |---|---|
-| **Dashboard** | The home screen. **Weekly Workouts**: three rings (muscles / sets / exercises) with "N left" inside and the target under them — targets come from your routines (your weekly workout goal, taken from the routines in list order); swipe for **Weekly Pace** (workouts vs. goal, volume and time vs. your last 4 weeks). **Insights & Analytics** tiles with a mini chart: *Workouts* (sets of the last 7 workouts) and *Weight Trend* (smoothed bodyweight, last 7 days). The sliders button lets you hide, show and reorder sections and tiles. |
+| **Dashboard** | The home screen. An **Activity** card with a year of training (GitHub-style: a day with a workout is filled with your accent colour). **Weekly Workouts**: three rings (muscles / sets / exercises) with "N left" inside and the target under them — targets come from your routines (your weekly workout goal, taken from the routines in list order); swipe for **Weekly Pace** (workouts vs. goal, volume and time vs. your last 4 weeks). **Insights & Analytics** tiles with a mini chart: *Workouts* (sets of the last 7 workouts) and *Weight Trend* (smoothed bodyweight, last 7 days). The sliders button lets you hide, show and reorder sections and tiles. |
 | **Train** | An activity calendar on top: this week at a glance (tap the month for the whole month), days shaded by volume, tap a day for its workouts, **+ LOG** on a past day to record a workout you forgot. Below it a recovery strip (days since chest / back / shoulders / arms / legs / core were trained). Routines as cards with exercise thumbnails; the one you haven't done for longest is marked **UP NEXT**. Starter routines included. |
 | **Workout button** | The raised button in the middle of the tab bar: start an empty workout or any routine; while a workout runs it becomes **LIVE** and takes you back in. Starting a new one while another runs asks first. |
 | **Live workout** | Its own full page, Hevy-style set table: SET · PREVIOUS · KG · REPS · ✓, prefilled with last time (tap PREVIOUS to copy). One-arm / one-leg exercises log **left and right reps**. Swipe a set left to delete it (with undo). Warm-up / drop / failure sets, **Add warm-up sets** (bar, ~50%, ~75%), **plate calculator** for barbell lifts, **supersets** (no rest between the paired exercises), a **"go up to X kg"** hint when you hit your reps on every set last time, notes, replace / reorder / remove. Saved on every keystroke. A 3h+ session warns you and lets you fix the duration. |
@@ -19,8 +19,7 @@
 | **PRs** | Best estimated 1RM (Epley), heaviest weight and most reps are detected the moment you tick a set. |
 | **Finish** | Unticked sets with numbers can be ticked for you instead of dropped. Summary with time, volume, sets, reps, PRs, change vs. last time, muscles worked; rate how you felt, energy, note, bodyweight, update the routine. |
 | **History** | Full log grouped by month (TRAIN → RECENT → ALL). Any finished workout can be **edited afterwards** (fix numbers, add / delete sets), repeated, saved as a routine or deleted (with undo). |
-| **Body (3D)** | A stylised low-poly muscle figure (built from BodyParts3D via open-anatomy-3d, three.js on expo-gl): drag to spin, FRONT / BACK / TURN, pinch to zoom, tap a muscle. Coloured by **hard sets per week** (7 / 30 / 90 days / all time). If 3D can't start on a device, a flat front/back map is shown instead. |
-| **Library** | Opened from the books button on TRAIN or YOU. 174 exercises, each with a Hevy-style illustration, round thumbnails, search (also in Russian gym slang), **All Equipment / All Muscles** filter sheets, recently used on top and your last top set next to each exercise. Exercise page: illustration, 3D muscles, % share per muscle, records, progress chart, sessions; **add to the live workout** from there. Custom exercises too. |
+| **Library** | 174 exercises, each with a Hevy-style illustration, round thumbnails, search (also in Russian gym slang), **All Equipment / All Muscles** filter sheets, recently used on top and your last top set next to each exercise. Exercise page: illustration, % share per muscle, records, progress chart, sessions; **add to the live workout** from there. Custom exercises too. |
 | **You** | Profile, goal, workouts-per-week target, bodyweight log, lifetime stats, best lifts, full statistics, JSON backup, theme and accent. The build number is at the bottom (to check which update your phone runs). |
 
 ## Data safety
@@ -64,9 +63,8 @@ npm run publish
 
 ## Stack
 
-Expo SDK 58 · React Native 0.88 · React 19 · Expo Router · Zustand (persisted) · Supabase (Postgres, Auth, RLS) · Reanimated 4 · react-native-svg · three.js + expo-gl · expo-audio · expo-notifications · expo-haptics · expo-image · Bebas Neue / Inter / JetBrains Mono.
+Expo SDK 58 · React Native 0.88 · React 19 · Expo Router · Zustand (persisted) · Supabase (Postgres, Auth, RLS) · Reanimated 4 · react-native-svg · expo-audio · expo-notifications · expo-haptics · expo-image · Bebas Neue / Inter / JetBrains Mono.
 
-Anatomy: BodyParts3D © The Database Center for Life Science (CC BY 4.0); adapted by [open-anatomy-3d](https://github.com/MervinR07/open-anatomy-3d) (CC BY 4.0); regions split, simplified and recoloured for GainZone by `scripts/body/build_anatomy.mjs`. Exercise thumbnails are rendered from the same model by `scripts/body/render_exercises.mjs`.
 
 ---
 

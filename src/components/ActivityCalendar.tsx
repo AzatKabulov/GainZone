@@ -48,11 +48,6 @@ export function ActivityCalendar({ list, goal }: { list: Workout[]; goal: number
   const [day, setDay] = useState(today);
 
   const byDay = useMemo(() => workoutsByDay(list), [list]);
-  const maxVol = useMemo(() => {
-    let m = 1;
-    for (const k of Object.keys(byDay)) m = Math.max(m, byDay[k].reduce((a, w) => a + w.volume, 0));
-    return m;
-  }, [byDay]);
   const streak = useMemo(() => weekStreak(list), [list]);
 
   const weekStart = startOfWeek(today);
@@ -130,8 +125,7 @@ export function ActivityCalendar({ list, goal }: { list: Workout[]; goal: number
               {row.map((k, i) => {
                 if (!k) return <View key={`p${i}`} style={{ flex: 1, height: 40 }} />;
                 const ws = byDay[k] ?? [];
-                const vol = ws.reduce((a, w) => a + w.volume, 0);
-                const t = ws.length ? 0.3 + 0.7 * Math.min(1, vol / maxVol) : 0;
+                const t = ws.length ? 1 : 0;
                 const sel = k === day;
                 const isToday = k === today;
                 const future = k > today;
@@ -157,13 +151,6 @@ export function ActivityCalendar({ list, goal }: { list: Workout[]; goal: number
                     <Text style={{ fontFamily: fonts.semibold, fontSize: 14, color: ws.length ? (strong ? onAccent : c.text) : isToday ? accent : c.textDim }}>
                       {dayNum(k)}
                     </Text>
-                    {ws.length > 1 ? (
-                      <View style={{ position: 'absolute', bottom: 4, flexDirection: 'row', gap: 2 }}>
-                        {ws.slice(0, 3).map((w) => (
-                          <View key={w.id} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: strong ? onAccent : c.text }} />
-                        ))}
-                      </View>
-                    ) : null}
                   </Press>
                 );
               })}
@@ -173,7 +160,7 @@ export function ActivityCalendar({ list, goal }: { list: Workout[]; goal: number
 
         {open ? (
           <Txt variant="label" color={c.textFaint} style={{ marginTop: 10, textAlign: 'center' }}>
-            {monthCount} WORKOUTS · DARKER = MORE VOLUME
+            {monthCount} WORKOUTS
           </Txt>
         ) : null}
 
@@ -278,11 +265,6 @@ export function RecoveryStrip({ list }: { list: Workout[] }) {
         <Txt variant="label" style={{ flex: 1 }}>
           RECOVERY · DAYS SINCE TRAINED
         </Txt>
-        <Press tapHaptic hitSlop={8} onPress={() => router.push('/body')}>
-          <Txt variant="label" color={accent}>
-            BODY →
-          </Txt>
-        </Press>
       </View>
       <View style={{ flexDirection: 'row', gap: 6 }}>
         {items.map((r) => {

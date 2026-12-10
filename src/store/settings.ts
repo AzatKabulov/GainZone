@@ -20,8 +20,6 @@ interface SettingsState {
   prefill: boolean;
   /** Default rest between sets, seconds. */
   defaultRest: number;
-  /** Period of the muscle map, days (0 = all time). */
-  bodyPeriod: number;
   /** Dashboard: section order (empty = default). New sections are appended automatically. */
   dashOrder: string[];
   /** Dashboard: hidden sections ("weekly") and tiles ("insights.weight"). */
@@ -42,7 +40,6 @@ export const useSettings = create<SettingsState>()(
       keepAwake: true,
       prefill: true,
       defaultRest: 120,
-      bodyPeriod: 7,
       dashOrder: [],
       dashHidden: [],
       hydrated: false,
