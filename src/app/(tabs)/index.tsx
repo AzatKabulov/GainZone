@@ -6,6 +6,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { DashboardSheet } from '@/components/DashboardSheet';
 import { MetricTile, MiniBars, MiniLine } from '@/components/MetricTile';
 import { WeeklyCard, type RingPage } from '@/components/WeeklyCard';
+import { YearHeatmap } from '@/components/YearHeatmap';
 import { Empty, IconBtn, Screen, ScreenTitle, Section, TAB_BAR_SPACE } from '@/components/ui';
 import { dateKey, relativeLabel, startOfWeek, todayKey } from '@/lib/date';
 import {
@@ -111,6 +112,7 @@ export default function DashboardScreen() {
           <View style={{ gap: 26 }}>
             {sections.map((s, i) => (
               <Animated.View key={s.id} entering={FadeInDown.delay(i * 60).duration(380)}>
+                {s.id === 'year' ? <YearHeatmap list={history} /> : null}
                 {s.id === 'weekly' ? <WeeklyCard kicker={`THIS WEEK · ${weekRangeLabel(today)}`} pages={pages} /> : null}
                 {s.id === 'insights' ? (
                   <>

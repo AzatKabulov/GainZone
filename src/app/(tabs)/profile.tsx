@@ -77,13 +77,7 @@ export default function ProfileScreen() {
     <Screen>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: TAB_BAR_SPACE + (live ? 70 : 0) }} showsVerticalScrollIndicator={false}>
         <ScreenTitle kicker={session?.user.email?.toUpperCase() ?? 'GUEST'} title="YOU"
-          right={
-            <>
-              <IconBtn icon="albums-outline" onPress={() => router.push('/library')} />
-              <IconBtn icon="settings-outline" onPress={() => router.push('/settings')} />
-            </>
-          }
-        />
+right={<IconBtn icon="settings-outline" onPress={() => router.push('/settings')} />} />
 
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
           <View style={{ width: 58, height: 58, borderRadius: 18, backgroundColor: accent, alignItems: 'center', justifyContent: 'center' }}>

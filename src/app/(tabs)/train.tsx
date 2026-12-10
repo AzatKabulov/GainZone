@@ -50,7 +50,6 @@ export default function TrainScreen() {
           title="TRAIN"
           right={
             <>
-              <IconBtn icon="albums-outline" onPress={() => router.push('/library')} />
               <IconBtn icon="stats-chart-outline" onPress={() => router.push('/stats')} />
               <IconBtn icon="add" accentFill onPress={() => router.push('/routine/new')} />
             </>

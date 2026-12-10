@@ -18,7 +18,7 @@ import type { IconName } from './ui';
 const TABS: Record<string, { label: string; icon: IconName; iconOff: IconName }> = {
   index: { label: 'DASHBOARD', icon: 'grid', iconOff: 'grid-outline' },
   train: { label: 'TRAIN', icon: 'barbell', iconOff: 'barbell-outline' },
-  body: { label: 'BODY', icon: 'body', iconOff: 'body-outline' },
+  library: { label: 'LIBRARY', icon: 'albums', iconOff: 'albums-outline' },
   profile: { label: 'YOU', icon: 'person', iconOff: 'person-outline' },
 };
 
@@ -49,7 +49,7 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
             const meta = TABS[route.name];
             if (!meta) return null;
             const center =
-              route.name === 'body' ? (
+              route.name === 'library' ? (
                 <WorkoutButton
                   key="workout"
                   live={live}

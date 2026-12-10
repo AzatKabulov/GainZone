@@ -11,7 +11,7 @@ export default function TabsLayout() {
     <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: c.bg } }}>
       <Tabs.Screen name="index" />
       <Tabs.Screen name="train" />
-      <Tabs.Screen name="body" />
+      <Tabs.Screen name="library" />
       <Tabs.Screen name="profile" />
     </Tabs>
   );
