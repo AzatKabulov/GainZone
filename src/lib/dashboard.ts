@@ -1,5 +1,5 @@
 import type { IconName } from '@/components/ui';
-import { setCredit, type MuscleId } from '@/data/muscles';
+import { GROUPS, setCredit, type GroupId, type MuscleId } from '@/data/muscles';
 import { addDays, dateKey, diffDays, startOfWeek, todayKey } from '@/lib/date';
 import { getExercise } from '@/lib/exercise';
 import { addExerciseToMuscles, emptyMuscleStats, isWorking, weeklySeries } from '@/lib/stats';
@@ -22,7 +22,6 @@ export interface DashSection {
 
 /** Default order. A new section only has to be added here (and rendered in the dashboard screen). */
 export const DASH_SECTIONS: DashSection[] = [
-  { id: 'year', title: 'Activity Calendar', icon: 'calendar-outline' },
   { id: 'weekly', title: 'Weekly Workouts', icon: 'barbell-outline' },
   {
     id: 'insights',
@@ -33,6 +32,16 @@ export const DASH_SECTIONS: DashSection[] = [
       { id: 'weight', title: 'Weight Trend' },
     ],
   },
+  {
+    id: 'habits',
+    title: 'Habits',
+    icon: 'checkmark-done-outline',
+    tiles: [
+      { id: 'weighin', title: 'Weigh-In' },
+      { id: 'workouts', title: 'Workouts' },
+    ],
+  },
+  { id: 'muscles', title: 'Muscle Groups', icon: 'body-outline' },
 ];
 
 export const tileKey = (section: string, tile: string) => `${section}.${tile}`;
@@ -178,4 +187,69 @@ export function weightWindow(points: WeightPoint[], days = 7, today = todayKey()
     if (i >= 0 && i < days) out.push({ i, v: p.trend });
   }
   return out;
+}
+
+/* ─────────────────────── habits ─────────────────────── */
+
+/** Day keys (YYYY-MM-DD) with a finished workout. */
+export const workoutDayKeys = (list: Workout[]): string[] => [...new Set(list.map((w) => dateKey(new Date(w.started_at))))];
+
+/** Day keys with a weight entry. */
+export const weighDayKeys = (metrics: Metric[]): string[] => [...new Set(metrics.filter((m) => m.weight).map((m) => m.date))];
+
+/** The last `n` days (oldest first) as tracked / not. */
+export function lastDays(keys: Set<string>, n = 30, today = todayKey()): boolean[] {
+  return Array.from({ length: n }, (_, i) => keys.has(addDays(today, -(n - 1 - i))));
+}
+
+/** Days of the Monday-based current week that are tracked. */
+export function weekCount(keys: Set<string>, today = todayKey()): number {
+  const start = startOfWeek(today);
+  let n = 0;
+  for (let i = 0; i < 7; i++) if (keys.has(addDays(start, i))) n++;
+  return n;
+}
+
+/** Consecutive tracked days up to today (today may still be open, then it counts from yesterday). */
+export function dayStreak(keys: Set<string>, today = todayKey()): number {
+  let k = keys.has(today) ? today : addDays(today, -1);
+  let n = 0;
+  while (keys.has(k)) {
+    n++;
+    k = addDays(k, -1);
+  }
+  return n;
+}
+
+/* ─────────────────────── muscle groups ─────────────────────── */
+
+export const UPPER_GROUPS: GroupId[] = ['chest', 'back', 'shoulders', 'traps', 'biceps', 'triceps', 'forearms', 'abs'];
+export const LOWER_GROUPS: GroupId[] = ['legs'];
+export const DEFAULT_PINNED: GroupId[] = ['chest', 'back', 'biceps', 'triceps', 'shoulders', 'legs'];
+
+export const groupInfo = (id: string) => GROUPS.find((g) => g.id === id);
+
+/**
+ * Working sets per day for one muscle group. An exercise counts once per set for every group it
+ * mainly trains (a muscle with at least a 25 % share).
+ */
+export function groupDaily(list: Workout[], group: GroupId): Record<string, number> {
+  const muscles = new Set(groupInfo(group)?.muscles ?? []);
+  const out: Record<string, number> = {};
+  for (const w of list) {
+    const day = dateKey(new Date(w.started_at));
+    for (const we of w.exercises) {
+      const n = we.sets.filter(isWorking).length;
+      if (!n) continue;
+      const m = getExercise(we.exercise_id).m;
+      if (Object.entries(m).some(([id, pct]) => muscles.has(id as MuscleId) && (pct ?? 0) >= 25)) out[day] = (out[day] ?? 0) + n;
+    }
+  }
+  return out;
+}
+
+export function sumDays(daily: Record<string, number>, days: number, today = todayKey()): number {
+  let n = 0;
+  for (let i = 0; i < days; i++) n += daily[addDays(today, -i)] ?? 0;
+  return n;
 }

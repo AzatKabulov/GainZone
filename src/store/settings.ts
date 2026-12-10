@@ -24,6 +24,8 @@ interface SettingsState {
   dashOrder: string[];
   /** Dashboard: hidden sections ("weekly") and tiles ("insights.weight"). */
   dashHidden: string[];
+  /** Muscle groups pinned to the dashboard. */
+  dashMuscles: string[];
   hydrated: boolean;
   set: (patch: Partial<Omit<SettingsState, 'set' | 'hydrated'>>) => void;
 }
@@ -42,6 +44,7 @@ export const useSettings = create<SettingsState>()(
       defaultRest: 120,
       dashOrder: [],
       dashHidden: [],
+      dashMuscles: ['chest', 'back', 'biceps', 'triceps', 'shoulders', 'legs'],
       hydrated: false,
       set: (patch) => set(patch),
     }),

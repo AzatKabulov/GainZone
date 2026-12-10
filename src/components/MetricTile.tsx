@@ -21,6 +21,7 @@ export function MetricTile({
   onPress,
   children,
   style,
+  corner,
 }: {
   title: string;
   subtitle: string;
@@ -30,6 +31,8 @@ export function MetricTile({
   onPress?: () => void;
   children?: ReactNode;
   style?: StyleProp<ViewStyle>;
+  /** Small control in the top-right corner (e.g. a pin). */
+  corner?: ReactNode;
 }) {
   const { c } = useTheme();
   return (
@@ -38,9 +41,10 @@ export function MetricTile({
       onPress={onPress}
       style={[{ flex: 1, paddingTop: 14, paddingHorizontal: 14, paddingBottom: 12, borderRadius: 20, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border }, style]}
     >
-      <Txt variant="h2" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+      <Txt variant="h2" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={corner ? { paddingRight: 26 } : undefined}>
         {title.toUpperCase()}
       </Txt>
+      {corner ? <View style={{ position: 'absolute', top: 10, right: 10 }}>{corner}</View> : null}
       <Txt variant="label" numberOfLines={1} style={{ fontSize: 9, letterSpacing: 1.3, marginTop: 2 }}>
         {subtitle.toUpperCase()}
       </Txt>
@@ -110,6 +114,25 @@ export function MiniLine({ points, slots = 7, color }: { points: { i: number; v:
           ))}
         </Svg>
       ) : null}
+    </View>
+  );
+}
+
+/** The last days as small squares (3 rows × 10 for 30 days), newest bottom-right; tracked days are filled. */
+export function MiniHeat({ days, cols = 10, color }: { days: boolean[]; cols?: number; color?: string }) {
+  const { c, accent } = useTheme();
+  const col = color ?? accent;
+  const rows: boolean[][] = [];
+  for (let i = 0; i < days.length; i += cols) rows.push(days.slice(i, i + cols));
+  return (
+    <View style={{ flex: 1, gap: 4, justifyContent: 'center' }}>
+      {rows.map((r, i) => (
+        <View key={i} style={{ flex: 1, flexDirection: 'row', gap: 3 }}>
+          {r.map((on, k) => (
+            <View key={k} style={{ flex: 1, borderRadius: 3, backgroundColor: on ? col : c.surface3 }} />
+          ))}
+        </View>
+      ))}
     </View>
   );
 }
