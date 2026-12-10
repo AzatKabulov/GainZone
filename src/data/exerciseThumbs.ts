@@ -164,4 +164,11 @@ export const EXERCISE_THUMBS: Record<string, number> = {
   'wrist_curl': require('../../assets/exthumb/wrist_curl.jpg'),
   'wrist_roller': require('../../assets/exthumb/wrist_roller.jpg'),
   'zottman_curl': require('../../assets/exthumb/zottman_curl.jpg'),
+  'machine_fly': require('../../assets/exthumb/machine_fly.jpg'),
+  'pec_deck': require('../../assets/exthumb/pec_deck.jpg'),
+  'lying_db_curl': require('../../assets/exthumb/lying_db_curl.jpg'),
+  'machine_preacher_curl': require('../../assets/exthumb/machine_preacher_curl.jpg'),
+  'bayesian_curl': require('../../assets/exthumb/bayesian_curl.jpg'),
+  'nordic_curl': require('../../assets/exthumb/nordic_curl.jpg'),
+  'smith_calf_raise': require('../../assets/exthumb/smith_calf_raise.jpg'),
 };
