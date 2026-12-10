@@ -22,6 +22,10 @@ interface SettingsState {
   defaultRest: number;
   /** Period of the muscle map, days (0 = all time). */
   bodyPeriod: number;
+  /** Dashboard: section order (empty = default). New sections are appended automatically. */
+  dashOrder: string[];
+  /** Dashboard: hidden sections ("weekly") and tiles ("insights.weight"). */
+  dashHidden: string[];
   hydrated: boolean;
   set: (patch: Partial<Omit<SettingsState, 'set' | 'hydrated'>>) => void;
 }
@@ -39,6 +43,8 @@ export const useSettings = create<SettingsState>()(
       prefill: true,
       defaultRest: 120,
       bodyPeriod: 7,
+      dashOrder: [],
+      dashHidden: [],
       hydrated: false,
       set: (patch) => set(patch),
     }),
