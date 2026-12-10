@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
@@ -6,13 +5,14 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LineChart } from '@/components/charts';
+import { ExerciseDemo } from '@/components/ExerciseDemo';
 import { FxHost } from '@/components/FxHost';
 import { SheetHeader, Stat } from '@/components/kit';
 import { Button, Card, Chip, ProgressBar, Section, Txt } from '@/components/ui';
 import { muscleBreakdown } from '@/data/exercises';
 import { EQUIP_NAME } from '@/data/exerciseTypes';
 import { GROUP_NAME, MUSCLES } from '@/data/muscles';
-import { exIllustration, exName, useExercise } from '@/lib/exercise';
+import { exName, useExercise } from '@/lib/exercise';
 import { haptic } from '@/lib/haptics';
 import { confirm } from '@/lib/menu';
 import { bestSet, e1rm, exerciseRecords, exerciseSessions, finishedWorkouts, fmtKg, fmtSetValue, fmtVolume, isWorking, setReps, topReps } from '@/lib/stats';
@@ -30,7 +30,6 @@ export default function ExerciseScreen() {
   const { c, accent } = useTheme();
   const insets = useSafeAreaInsets();
   const ex = useExercise(id);
-  const illu = exIllustration(ex.id);
   const live = useActive((st) => st.workout);
   const workouts = useData((s) => s.workouts);
   const sessions = useMemo(() => exerciseSessions(finishedWorkouts(workouts), id), [workouts, id]);
@@ -61,11 +60,7 @@ export default function ExerciseScreen() {
     <View style={{ flex: 1, backgroundColor: c.bgElevated }}>
       <SheetHeader kicker={`${GROUP_NAME[ex.group].toUpperCase()} · ${EQUIP_NAME[ex.equip].toUpperCase()}`} title={exName(ex).toUpperCase()} onClose={() => goBack()} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 30 }}>
-        {illu ? (
-          <View style={{ aspectRatio: 1, maxHeight: 360, alignSelf: 'center', width: '100%', borderRadius: 20, overflow: 'hidden', backgroundColor: '#F2EEE6', marginBottom: 12 }}>
-            <Image source={illu} style={{ flex: 1 }} contentFit="contain" transition={150} />
-          </View>
-        ) : null}
+        <ExerciseDemo id={ex.id} />
         <Section label="MUSCLES" count={breakdown.length} style={{ marginTop: 20, marginBottom: 12 }} />
         <Card style={{ gap: 12 }}>
           {breakdown.map((m, i) => (
