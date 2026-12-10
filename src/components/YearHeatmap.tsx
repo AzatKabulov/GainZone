@@ -2,9 +2,7 @@ import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import Svg, { Rect, Text as SvgText } from 'react-native-svg';
 
-import { addDays, dateKey, parseKey, startOfWeek, todayKey } from '@/lib/date';
-import { weekStreak } from '@/lib/stats';
-import type { Workout } from '@/store/data';
+import { addDays, parseKey, startOfWeek, todayKey } from '@/lib/date';
 import { fonts, useTheme } from '@/theme';
 import { Card, Txt } from './ui';
 
@@ -16,18 +14,17 @@ const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', '
  * A year of training at a glance, like the GitHub contribution graph: one square per day,
  * columns are weeks (Monday on top). A day with a workout is filled with the accent colour.
  */
-export function YearHeatmap({ list }: { list: Workout[] }) {
+export function YearHeatmap({ keys, title = 'ACTIVITY', unit = 'WORKOUTS', footer }: { keys: string[]; title?: string; unit?: string; footer?: string }) {
   const { c, accent } = useTheme();
   const [w, setW] = useState(0);
   const today = todayKey();
 
   const { days, count, active } = useMemo(() => {
-    const set = new Set(list.map((x) => dateKey(new Date(x.started_at))));
+    const set = new Set(keys);
     const first = addDays(startOfWeek(today), -(WEEKS - 1) * 7);
-    let n = 0;
-    for (const x of list) if (dateKey(new Date(x.started_at)) >= first) n++;
-    return { days: set, count: n, active: [...set].filter((k) => k >= first).length };
-  }, [list, today]);
+    const n = [...set].filter((k) => k >= first).length;
+    return { days: set, count: n, active: n };
+  }, [keys, today]);
 
   const cell = w > 0 ? (w - GAP * (WEEKS - 1)) / WEEKS : 0;
   const top = 16;
@@ -57,7 +54,7 @@ export function YearHeatmap({ list }: { list: Workout[] }) {
         <View style={{ flex: 1 }}>
           <Txt variant="label" numberOfLines={1}>LAST 12 MONTHS</Txt>
           <Txt variant="h1" style={{ marginTop: 4 }}>
-            ACTIVITY
+            {title}
           </Txt>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
@@ -65,7 +62,7 @@ export function YearHeatmap({ list }: { list: Workout[] }) {
             {count}
           </Txt>
           <Txt variant="label" style={{ fontSize: 9 }}>
-            WORKOUTS
+            {unit}
           </Txt>
         </View>
       </View>
@@ -86,7 +83,7 @@ export function YearHeatmap({ list }: { list: Workout[] }) {
         )}
       </View>
       <Txt variant="label" color={c.textDim} style={{ fontSize: 9, marginTop: 10 }}>
-        {active} ACTIVE DAYS · {weekStreak(list)} WEEK STREAK
+        {footer ?? `${active} ACTIVE DAYS`}
       </Txt>
     </Card>
   );
