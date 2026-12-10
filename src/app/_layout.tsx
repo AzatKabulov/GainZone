@@ -91,6 +91,7 @@ export default function RootLayout() {
             <Stack.Screen name="workout" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
             <Stack.Screen name="routine/[id]" options={sheet} />
             <Stack.Screen name="pick" options={sheet} />
+            <Stack.Screen name="library" options={sheet} />
             <Stack.Screen name="exercise/[id]" options={sheet} />
             <Stack.Screen name="exercise-new" options={sheet} />
             <Stack.Screen name="session/[id]" options={sheet} />

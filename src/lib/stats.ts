@@ -246,8 +246,8 @@ export interface WeekPoint {
   minutes: number;
 }
 
-export function weeklySeries(list: Workout[], weeks = 12): WeekPoint[] {
-  const thisWeek = startOfWeek(todayKey());
+export function weeklySeries(list: Workout[], weeks = 12, today = todayKey()): WeekPoint[] {
+  const thisWeek = startOfWeek(today);
   const points: WeekPoint[] = Array.from({ length: weeks }, (_, i) => ({
     week: addDays(thisWeek, -7 * (weeks - 1 - i)),
     workouts: 0,
