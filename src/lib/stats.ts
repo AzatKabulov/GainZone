@@ -154,15 +154,6 @@ export function exerciseRecords(sessions: Session[], type: LogType): Records {
   return r;
 }
 
-export function recentNotes(sessions: Session[], n = 3): { date: string; text: string }[] {
-  const out: { date: string; text: string }[] = [];
-  for (const { workout, we } of sessions) {
-    if (we.note.trim()) out.push({ date: workout.started_at, text: we.note.trim() });
-    if (out.length >= n) break;
-  }
-  return out;
-}
-
 /** Best set of a session (by e1RM, falling back to reps/time). */
 export function bestSet(we: WorkoutExercise): SetEntry | null {
   let best: SetEntry | null = null;

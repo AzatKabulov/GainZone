@@ -5,6 +5,7 @@ import { patchWorkout, useActive, type ActiveWorkout } from '@/store/active';
 import {
   useData,
   uuid,
+  type ExNote,
   type PRKind,
   type SetEntry,
   type SetType,
@@ -18,6 +19,7 @@ import { nowIso } from './date';
 import { exName, getExercise } from './exercise';
 import { haptic } from './haptics';
 import { openMenu } from './menu';
+import { notesOf, withNotes } from './notes';
 import { linkWithNext, normalizeSupersets, unlink } from './superset';
 import { skipRest, startRest, warmUpAudio } from './rest';
 import {
@@ -165,7 +167,7 @@ export function addExercises(ids: string[]) {
 export function replaceExercise(weId: string, exerciseId: string) {
   mapEx(weId, (we) => {
     const fresh = buildExercise(exerciseId);
-    return { ...fresh, id: we.id, note: we.note, superset: we.superset ?? null, sets: fresh.sets.length ? fresh.sets : we.sets };
+    return { ...fresh, id: we.id, note: we.note, notes: we.notes, superset: we.superset ?? null, sets: fresh.sets.length ? fresh.sets : we.sets };
   });
 }
 
@@ -193,7 +195,7 @@ export function setSuperset(weId: string, join: boolean) {
   haptic.tap();
 }
 
-export const setExerciseNote = (weId: string, note: string) => mapEx(weId, (we) => ({ ...we, note }));
+export const setExerciseNotes = (weId: string, notes: ExNote[]) => mapEx(weId, (we) => withNotes(we, notes));
 
 /** Switch an exercise between one reps field and separate left / right reps. */
 export function setSplit(weId: string, split: boolean) {
@@ -257,7 +259,7 @@ export function removeSet(weId: string, setId: string) {
   if (!we || at < 0) return;
   const removed = we.sets[at];
   mapEx(weId, (x) => ({ ...x, sets: x.sets.filter((s) => s.id !== setId) }));
-  haptic.warning();
+  haptic.light();
   useFx.getState().info('SET DELETED', 'Tap to undo', {
     icon: 'undo',
     onPress: () =>
@@ -530,13 +532,13 @@ export function templateFromExercises(list: WorkoutExercise[]): TemplateExercise
   }));
 }
 
-/** Overwrite a routine's exercises/sets with what was just done (keeps pinned notes). */
+/** Overwrite a routine's exercises/sets with what was just done (keeps the notes written in the routine). */
 export function updateTemplateFromWorkout(templateId: string, workoutId: string) {
   const t = useData.getState().templates[templateId];
   const w = useData.getState().workouts[workoutId];
   if (!t || !w) return;
-  const notes = new Map(t.exercises.map((e) => [e.exercise_id, e.note]));
-  const exercises = templateFromExercises(w.exercises).map((e) => ({ ...e, note: notes.get(e.exercise_id) ?? '' }));
+  const notes = new Map(t.exercises.map((e) => [e.exercise_id, notesOf(e, t.created_at)]));
+  const exercises = templateFromExercises(w.exercises).map((e) => withNotes(e, notes.get(e.exercise_id) ?? []));
   useData.getState().patch('templates', templateId, { exercises });
 }
 
@@ -559,9 +561,4 @@ export function duplicateTemplate(id: string) {
     exercises: t.exercises.map((e) => ({ ...e, id: uuid() })),
     sort_order: Date.now(),
   });
-}
-
-export function pinnedNote(templateId: string | null, exerciseId: string): string {
-  if (!templateId) return '';
-  return useData.getState().templates[templateId]?.exercises.find((e) => e.exercise_id === exerciseId)?.note ?? '';
 }

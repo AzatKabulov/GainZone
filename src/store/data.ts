@@ -58,12 +58,22 @@ export interface SetEntry {
   done_at?: string | null;
 }
 
+/** One note on an exercise; an exercise can have as many as you like. */
+export interface ExNote {
+  id: string;
+  text: string;
+  /** when it was written (ISO) */
+  at: string;
+}
+
 export interface WorkoutExercise {
   id: string;
   exercise_id: string;
   rest: number;
-  /** note for this exercise in this session */
+  /** single text note written by builds before 25 — read notes through notesOf() (lib/notes) */
   note: string;
+  /** notes written in this session, oldest first */
+  notes?: ExNote[];
   /** log left / right reps separately */
   split?: boolean;
   /** neighbours with the same id form a superset */
@@ -72,6 +82,8 @@ export interface WorkoutExercise {
 }
 
 export interface TemplateSet {
+  /** stable key for the rows in the routine editor (older routines get one when opened) */
+  id?: string;
   type: SetType;
   weight: number | null;
   reps: number | null;
@@ -84,8 +96,10 @@ export interface TemplateExercise {
   id: string;
   exercise_id: string;
   rest: number;
-  /** pinned note, shown every session */
+  /** single text note written by builds before 25 — read notes through notesOf() (lib/notes) */
   note: string;
+  /** notes written in the routine, oldest first */
+  notes?: ExNote[];
   split?: boolean;
   superset?: string | null;
   sets: TemplateSet[];

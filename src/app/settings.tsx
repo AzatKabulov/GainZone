@@ -4,14 +4,14 @@ import { File, Paths } from 'expo-file-system';
 import { router } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { useState, type ReactNode } from 'react';
-import { Alert, Platform, ScrollView, Switch, Text, View } from 'react-native';
+import { Alert, Platform, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { fmtRest, REST_PRESETS } from '@/components/ExerciseBlock';
 import { BUILD } from '@/lib/build';
 import { FxHost } from '@/components/FxHost';
 import { FieldLabel, SheetHeader } from '@/components/kit';
-import { Button, Card, Chip, Input, Press, Section, Txt, type IconName } from '@/components/ui';
+import { Button, Card, Chip, Input, Press, Section, Toggle, Txt, type IconName } from '@/components/ui';
 import { fmtClock, isoToKey, relativeLabel, todayKey } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
 import { addDemoData, hasDemoData, removeDemoData } from '@/lib/demo';
@@ -312,11 +312,6 @@ export default function SettingsScreen() {
       <FxHost inSheet />
     </View>
   );
-}
-
-function Toggle({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
-  const { c, accent } = useTheme();
-  return <Switch value={value} onValueChange={onChange} trackColor={{ true: accent, false: c.surface3 }} thumbColor="#FFFFFF" />;
 }
 
 function Row({ icon, title, sub, children }: { icon: IconName; title: string; sub?: string; children?: ReactNode }) {

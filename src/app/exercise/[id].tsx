@@ -15,6 +15,7 @@ import { GROUP_NAME, MUSCLES } from '@/data/muscles';
 import { exName, useExercise } from '@/lib/exercise';
 import { haptic } from '@/lib/haptics';
 import { confirm } from '@/lib/menu';
+import { notesOf } from '@/lib/notes';
 import { bestSet, e1rm, exerciseRecords, exerciseSessions, finishedWorkouts, fmtKg, fmtSetValue, fmtVolume, isWorking, setReps, topReps } from '@/lib/stats';
 import { useActive } from '@/store/active';
 import { useData } from '@/store/data';
@@ -136,11 +137,11 @@ export default function ExerciseScreen() {
                         .map((s) => fmtSetValue(s, ex.type).replace('kg', ''))
                         .join('  ·  ')}
                     </Txt>
-                    {we.note ? (
-                      <Txt variant="small" color={c.textDim} style={{ marginTop: 4 }} numberOfLines={2}>
-                        {we.note}
+                    {notesOf(we, workout.started_at).map((x) => (
+                      <Txt key={x.id} variant="small" color={c.textDim} style={{ marginTop: 4 }}>
+                        {x.text}
                       </Txt>
-                    ) : null}
+                    ))}
                   </View>
                 );
               })}

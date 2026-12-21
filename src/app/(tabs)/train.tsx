@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { ScrollView, View } from 'react-native';
-import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
 import { ActivityCalendar, RecoveryStrip } from '@/components/ActivityCalendar';
 import { Button, Empty, IconBtn, Press, Screen, ScreenTitle, Section, TAB_BAR_SPACE, Txt } from '@/components/ui';
@@ -11,7 +11,7 @@ import { dateKey, diffDays, relativeLabel, todayKey } from '@/lib/date';
 import { getExercise, useExName } from '@/lib/exercise';
 import { haptic } from '@/lib/haptics';
 import { confirm, openMenu } from '@/lib/menu';
-import { addStarter, STARTERS } from '@/lib/starters';
+import { MOVE } from '@/lib/motion';
 import { finishedWorkouts, fmtDur, fmtVolume } from '@/lib/stats';
 import { duplicateTemplate, startOrAsk, startWorkout } from '@/lib/workout';
 import { useActive } from '@/store/active';
@@ -63,18 +63,16 @@ export default function TrainScreen() {
         <Section label="ROUTINES" count={list.length} action="+ NEW" onAction={() => router.push('/routine/new')} style={{ marginTop: 26, marginBottom: 12 }} />
 
         {list.length === 0 ? (
-          <Empty icon="barbell-outline" title="NO ROUTINES YET" action="CREATE ROUTINE" onAction={() => router.push('/routine/new')} />
+          <Empty icon="barbell-outline" title="NO ROUTINES YET" text="Build your own workouts once, then start any of them whenever you want." action="CREATE ROUTINE" onAction={() => router.push('/routine/new')} />
         ) : (
           <View style={{ gap: 10 }}>
-            {list.map((t, i) => (
-              <Animated.View key={t.id} entering={FadeInDown.delay(i * 50).duration(380)} layout={LinearTransition.springify().damping(18)}>
+            {list.map((t) => (
+              <Animated.View key={t.id} entering={FadeIn.duration(200)} exiting={FadeOut.duration(120)} layout={MOVE}>
                 <RoutineCard t={t} next={t.id === nextId} onStart={() => begin(t.id)} />
               </Animated.View>
             ))}
           </View>
         )}
-
-        {list.length === 0 ? <Starters existing={[]} /> : null}
 
         {history.length ? (
           <>
@@ -163,41 +161,5 @@ function RoutineCard({ t, next, onStart }: { t: Template; next?: boolean; onStar
         <IconBtn icon="ellipsis-horizontal" onPress={menu} />
       </View>
     </Press>
-  );
-}
-
-function Starters({ existing }: { existing: string[] }) {
-  const { c } = useTheme();
-  const left = STARTERS.filter((s) => !existing.includes(s.name));
-  if (!left.length) return null;
-  return (
-    <>
-      <Section label="STARTER ROUTINES" count={left.length} style={{ marginTop: 26, marginBottom: 12 }} />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }} style={{ marginHorizontal: -20 }} contentInset={{ left: 20, right: 20 }} contentOffset={{ x: -20, y: 0 }}>
-        <View style={{ width: 10 }} />
-        {left.map((s) => (
-          <Press
-            key={s.key}
-            scaleTo={0.97}
-            onPress={() => {
-              const id = addStarter(s.key);
-              haptic.success();
-              useFx.getState().info('ROUTINE ADDED', `${s.name} — edit it any time.`);
-              if (id) router.push(`/routine/${id}`);
-            }}
-            style={{ width: 196, padding: 14, borderRadius: 16, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderStyle: 'dashed' }}
-          >
-            <Txt variant="h2">{s.name.toUpperCase()}</Txt>
-            <Txt variant="small" color={c.textDim} style={{ marginTop: 4 }} numberOfLines={2}>
-              {s.note}
-            </Txt>
-            <Txt variant="label" color={c.textFaint} style={{ marginTop: 10 }}>
-              {String(s.rows.length).padStart(2, '0')} EXERCISES · + ADD
-            </Txt>
-          </Press>
-        ))}
-        <View style={{ width: 10 }} />
-      </ScrollView>
-    </>
   );
 }

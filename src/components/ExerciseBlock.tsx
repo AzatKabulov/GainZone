@@ -2,20 +2,23 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Text, TextInput, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, LinearTransition, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 
 import type { ExerciseDef } from '@/data/exerciseTypes';
 import { LOG_COLS, exName, useExercise } from '@/lib/exercise';
 import { haptic } from '@/lib/haptics';
 import { openMenu } from '@/lib/menu';
+import { CALM, MOVE } from '@/lib/motion';
+import { earlierNotes, notesOf } from '@/lib/notes';
 import { setPickHandler } from '@/lib/pick';
-import { exerciseSessions, finishedWorkouts, fmtKg, fmtReps, previousForSets, progressionHint, recentNotes } from '@/lib/stats';
+import { exerciseSessions, finishedWorkouts, fmtKg, fmtReps, previousForSets, progressionHint } from '@/lib/stats';
 import type { SupersetInfo } from '@/lib/superset';
-import { addSet, addWarmups, moveExercise, pinnedNote, removeExercise, removeSet, replaceExercise, setSplit, setSuperset, toggleSet, updateSet } from '@/lib/workout';
+import { addSet, addWarmups, moveExercise, removeExercise, removeSet, replaceExercise, setSplit, setSuperset, toggleSet, updateSet } from '@/lib/workout';
 import { useData, type SetEntry, type WorkoutExercise } from '@/store/data';
 import { useFx } from '@/store/fx';
 import { alpha, fonts, useTheme } from '@/theme';
 import { fmtRestLong } from './RestSheet';
+import { NOTE_ICON, NoteLines } from './Notes';
 import { SwipeDelete } from './SwipeDelete';
 import { ExerciseThumb, mix } from './kit';
 import { Press, Txt } from './ui';
@@ -31,6 +34,7 @@ const W = { set: 40, kg: 70, reps: 62, kgSplit: 62, side: 50, check: 40, gap: 8 
 export const ExerciseBlock = memo(function ExerciseBlock({
   we,
   workoutId,
+  startedAt,
   templateId,
   index,
   count,
@@ -42,6 +46,7 @@ export const ExerciseBlock = memo(function ExerciseBlock({
 }: {
   we: WorkoutExercise;
   workoutId: string;
+  startedAt: string;
   templateId: string | null;
   index: number;
   count: number;
@@ -59,8 +64,9 @@ export const ExerciseBlock = memo(function ExerciseBlock({
   const workouts = useData((s) => s.workouts);
   const sessions = useMemo(() => exerciseSessions(finishedWorkouts(workouts), we.exercise_id, workoutId), [workouts, we.exercise_id, workoutId]);
   const prevs = useMemo(() => previousForSets(sessions[0] ?? null, we.sets), [sessions, we.sets]);
-  const lastNote = useMemo(() => recentNotes(sessions, 1)[0], [sessions]);
-  const pinned = pinnedNote(templateId, we.exercise_id);
+  const routine = useData((s) => (templateId ? s.templates[templateId] : undefined));
+  const earlier = useMemo(() => earlierNotes(sessions, we.exercise_id, routine), [sessions, we.exercise_id, routine]);
+  const notes = notesOf(we, startedAt);
   const cols = LOG_COLS[ex.type];
   const single = ex.type === 'time';
   const canSplit = ex.type === 'weight_reps' || ex.type === 'bw_reps' || ex.type === 'assisted';
@@ -98,10 +104,8 @@ export const ExerciseBlock = memo(function ExerciseBlock({
       { label: 'Remove exercise', destructive: true, onPress: () => removeExercise(we.id) },
     ]);
 
-  const noteLine = we.note || pinned || lastNote?.text;
-
   // progression hint: target = the routine's planned reps (first working set), else 10
-  const planned = templateId ? useData.getState().templates[templateId]?.exercises.find((e) => e.exercise_id === we.exercise_id)?.sets.find((x) => x.type !== 'warmup')?.reps : null;
+  const planned = routine?.exercises.find((e) => e.exercise_id === we.exercise_id)?.sets.find((x) => x.type !== 'warmup')?.reps;
   const hint = progressionHint(sessions[0] ?? null, ex, planned || 10);
   const open = we.sets.filter((x) => !x.done && x.type !== 'warmup');
   const showHint = !!hint && !we.sets.some((x) => x.done) && open.some((x) => (x.weight ?? 0) < hint.weight);
@@ -143,24 +147,19 @@ export const ExerciseBlock = memo(function ExerciseBlock({
       {/* Rest / Note buttons */}
       <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 16, marginTop: 12 }}>
         <Chip icon="timer-outline" label={`Rest: ${we.rest ? fmtRestLong(we.rest) : 'OFF'}`} active={we.rest > 0} onPress={() => onRest(we.id)} />
-        <Chip icon={we.note ? 'document-text' : 'document-text-outline'} label="Note" active={!!we.note} onPress={() => onNote(we.id)} />
+        <Chip icon={NOTE_ICON} label="Add note" active={notes.length > 0} onPress={() => onNote(we.id)} />
         {split ? <Chip icon="git-compare-outline" label="L / R" active onPress={() => setSplit(we.id, false)} /> : null}
       </View>
 
-      {noteLine ? (
-        <Press onPress={() => onNote(we.id)} scaleTo={0.99} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, marginTop: 10 }}>
-          <Ionicons name={we.note ? 'document-text' : pinned ? 'pin' : 'time-outline'} size={13} color={we.note ? accent : c.textFaint} />
-          <Text numberOfLines={1} style={{ flex: 1, fontFamily: fonts.body, fontSize: 13.5, color: we.note ? c.text : c.textDim }}>
-            {noteLine}
-          </Text>
-        </Press>
-      ) : null}
+      <View style={{ paddingHorizontal: 16 }}>
+        <NoteLines earlier={earlier} notes={notes} onPress={() => onNote(we.id)} />
+      </View>
 
       {showHint && hint ? (
         <Press
           onPress={applyHint}
           scaleTo={0.98}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 16, marginTop: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, backgroundColor: alpha(accent, 0.1), borderWidth: 1, borderColor: alpha(accent, 0.4) }}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 16, marginTop: 12, paddingVertical: 11, paddingHorizontal: 14, borderRadius: 16, backgroundColor: alpha(accent, 0.1), borderWidth: 1, borderColor: alpha(accent, 0.4) }}
         >
           <Ionicons name="trending-up" size={18} color={accent} />
           <View style={{ flex: 1 }}>
@@ -209,23 +208,24 @@ export const ExerciseBlock = memo(function ExerciseBlock({
       {we.sets.map((s, i) => {
         const label = s.type === 'normal' ? String(++workIdx) : SET_LABEL[s.type];
         return (
-          <Animated.View key={s.id} entering={FadeIn.duration(220)} exiting={FadeOut.duration(160)} layout={LinearTransition.springify().damping(18)}>
-            <SwipeDelete onDelete={() => removeSet(we.id, s.id)}>
+          <Animated.View key={s.id} entering={FadeIn.duration(180)} exiting={FadeOut.duration(120)} layout={MOVE}>
+            <SwipeDelete padY={5} radius={14} onDelete={() => removeSet(we.id, s.id)}>
               <SetRow weId={we.id} s={s} label={label} prev={prevs[i]} ex={ex} split={split} />
             </SwipeDelete>
           </Animated.View>
         );
       })}
 
-      <Press
-        tapHaptic
-        scaleTo={0.98}
-        onPress={() => addSet(we.id)}
-        style={{ marginHorizontal: 16, marginTop: 10, height: 46, borderRadius: 12, backgroundColor: c.surface2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}
-      >
-        <Ionicons name="add" size={20} color={c.text} />
-        <Text style={{ fontFamily: fonts.semibold, fontSize: 16, color: c.text }}>Add Set</Text>
-      </Press>
+      <Animated.View layout={MOVE}>
+        <Press
+          scaleTo={0.98}
+          onPress={() => addSet(we.id)}
+          style={{ marginHorizontal: 16, marginTop: 10, height: 46, borderRadius: 16, backgroundColor: c.surface2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+        >
+          <Ionicons name="add" size={20} color={accent} />
+          <Text style={{ fontFamily: fonts.semibold, fontSize: 15.5, color: c.text }}>Add set</Text>
+        </Press>
+      </Animated.View>
     </View>
   );
 });
@@ -241,7 +241,7 @@ function Head({ children, w, flex, center }: { children: string; w?: number; fle
 function Chip({ icon, label, onPress, active }: { icon: React.ComponentProps<typeof Ionicons>['name']; label: string; onPress: () => void; active?: boolean }) {
   const { c, accent } = useTheme();
   return (
-    <Press tapHaptic onPress={onPress} style={{ height: 40, paddingHorizontal: 14, borderRadius: 12, backgroundColor: c.surface2, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+    <Press tapHaptic onPress={onPress} style={{ height: 38, paddingHorizontal: 15, borderRadius: 19, backgroundColor: c.surface2, flexDirection: 'row', alignItems: 'center', gap: 7 }}>
       <Ionicons name={icon} size={17} color={active ? accent : c.textDim} />
       <Text style={{ fontFamily: fonts.medium, fontSize: 15, color: active ? c.text : c.textDim }}>{label}</Text>
     </Press>
@@ -286,7 +286,7 @@ const SetRow = memo(function SetRow({ weId, s, label, prev, ex, split }: { weId:
       <Press
         onPress={setMenu}
         scaleTo={0.9}
-        style={{ width: W.set, height: 40, borderRadius: 10, backgroundColor: isPR ? alpha('#F5C542', 0.18) : s.done ? alpha(accent, 0.18) : c.surface2, alignItems: 'center', justifyContent: 'center' }}
+        style={{ width: W.set, height: 40, borderRadius: 14, backgroundColor: isPR ? alpha('#F5C542', 0.18) : s.done ? alpha(accent, 0.18) : c.surface2, alignItems: 'center', justifyContent: 'center' }}
       >
         {isPR ? <Ionicons name="trophy" size={17} color="#F5C542" /> : <Text style={{ fontFamily: fonts.semibold, fontSize: 17, color: typeColor }}>{label}</Text>}
       </Press>
@@ -309,7 +309,7 @@ const SetRow = memo(function SetRow({ weId, s, label, prev, ex, split }: { weId:
   );
 });
 
-/** Square check like Hevy: grey until done, then the accent with a pop. */
+/** Check button like Hevy: grey until done, then the accent, with one short press-in. */
 function SetCheck({ done, onPress }: { done: boolean; onPress: () => void }) {
   const { c, accent, onAccent } = useTheme();
   const scale = useSharedValue(1);
@@ -319,12 +319,12 @@ function SetCheck({ done, onPress }: { done: boolean; onPress: () => void }) {
       first.current = false;
       return;
     }
-    scale.value = done ? withSequence(withTiming(0.78, { duration: 80 }), withSpring(1, { damping: 7, stiffness: 380 })) : withSequence(withTiming(0.9, { duration: 70 }), withSpring(1));
+    scale.value = withSequence(withTiming(0.88, { duration: 80 }), withTiming(1, CALM));
   }, [done, scale]);
   const st = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   return (
     <Press onPress={onPress} scaleTo={1} hitSlop={6}>
-      <Animated.View style={[{ width: W.check, height: 40, borderRadius: 10, backgroundColor: done ? accent : c.surface2, alignItems: 'center', justifyContent: 'center' }, st]}>
+      <Animated.View style={[{ width: W.check, height: 40, borderRadius: 14, backgroundColor: done ? accent : c.surface2, alignItems: 'center', justifyContent: 'center' }, st]}>
         <Ionicons name="checkmark-sharp" size={22} color={done ? onAccent : c.textFaint} />
       </Animated.View>
     </Press>
@@ -364,7 +364,7 @@ function NumField({ value, onChange, auto, done, decimal, width }: { value: numb
       style={{
         width,
         height: 40,
-        borderRadius: 10,
+        borderRadius: 14,
         borderWidth: done ? 0 : 1,
         borderColor: c.borderStrong,
         backgroundColor: 'transparent',

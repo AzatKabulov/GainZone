@@ -2,12 +2,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { InputAccessoryView, Keyboard, Platform, ScrollView, Text, TextInput, View } from 'react-native';
-import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DurationSheet } from '@/components/DurationSheet';
 import { ExerciseBlock, KB_ACCESSORY } from '@/components/ExerciseBlock';
-import { NoteSheet } from '@/components/NoteSheet';
+import { NoteSheet } from '@/components/Notes';
 import { PlateSheet } from '@/components/PlateSheet';
 import { RestSheet } from '@/components/RestSheet';
 import { RestDock } from '@/components/RestTimer';
@@ -15,13 +15,16 @@ import { exName, getExercise } from '@/lib/exercise';
 import { Button, Empty, Press, Txt } from '@/components/ui';
 import { haptic } from '@/lib/haptics';
 import { confirm, openMenu } from '@/lib/menu';
+import { MOVE } from '@/lib/motion';
+import { earlierNotes, notesOf } from '@/lib/notes';
 import { setPickHandler } from '@/lib/pick';
 import { ensureNotificationPermission, startRest } from '@/lib/rest';
-import { fmtDur, fmtElapsed, fmtVolume, workoutTotals } from '@/lib/stats';
+import { exerciseSessions, finishedWorkouts, fmtDur, fmtElapsed, fmtVolume, workoutTotals } from '@/lib/stats';
 import { supersetInfo } from '@/lib/superset';
 import { useNow } from '@/lib/useNow';
-import { addExercises, completeFilledSets, untickedWithValues, discardWorkout, filledUnticked, finishCheck, finishWorkout, renameWorkout, setExerciseRest, setLiveDuration } from '@/lib/workout';
+import { addExercises, completeFilledSets, untickedWithValues, discardWorkout, filledUnticked, finishCheck, finishWorkout, renameWorkout, setExerciseNotes, setExerciseRest, setLiveDuration } from '@/lib/workout';
 import { useActive } from '@/store/active';
+import { useData } from '@/store/data';
 import { useFx } from '@/store/fx';
 import { fonts, useTheme } from '@/theme';
 import { goBack } from '@/lib/nav';
@@ -45,6 +48,16 @@ export default function WorkoutScreen() {
   // superset look per exercise; keyed by the group ids so blocks keep their memo while the clock ticks
   const superKey = (w?.exercises ?? []).map((e) => e.superset ?? '').join('|');
   const supers = useMemo(() => supersetInfo(superKey.split('|').map((x) => ({ superset: x || null }))), [superKey]);
+
+  // the exercise whose notes are open, and what was written for it in earlier sessions
+  const noteEx = w?.exercises.find((e) => e.id === noteFor);
+  const noteEarlier = noteEx
+    ? earlierNotes(
+        exerciseSessions(finishedWorkouts(useData.getState().workouts), noteEx.exercise_id, w?.id),
+        noteEx.exercise_id,
+        w?.template_id ? useData.getState().templates[w.template_id] : undefined,
+      )
+    : [];
 
   useEffect(() => {
     void ensureNotificationPermission();
@@ -165,10 +178,11 @@ export default function WorkoutScreen() {
           <Empty icon="add-circle-outline" title="EMPTY WORKOUT" text="Add exercises — tick each set as you finish it and the rest timer starts on its own." />
         ) : null}
         {w.exercises.map((we, i) => (
-          <Animated.View key={we.id} entering={FadeInDown.delay(Math.min(i, 6) * 50).duration(360)} layout={LinearTransition.springify().damping(18)}>
+          <Animated.View key={we.id} entering={FadeInDown.delay(Math.min(i, 6) * 50).duration(360)} exiting={FadeOut.duration(120)} layout={MOVE}>
             <ExerciseBlock
               we={we}
               workoutId={w.id}
+              startedAt={w.started_at}
               templateId={w.template_id}
               index={i}
               count={w.exercises.length}
@@ -193,7 +207,14 @@ export default function WorkoutScreen() {
 
       <RestDock />
       <PlateSheet kg={plateKg} onClose={() => setPlateKg(null)} />
-      <NoteSheet weId={noteFor} onClose={() => setNoteFor(null)} />
+      <NoteSheet
+        visible={!!noteEx}
+        title={noteEx ? exName(getExercise(noteEx.exercise_id)) : ''}
+        notes={noteEx ? notesOf(noteEx, w.started_at) : []}
+        earlier={noteEarlier}
+        onChange={(notes) => noteEx && setExerciseNotes(noteEx.id, notes)}
+        onClose={() => setNoteFor(null)}
+      />
       <RestSheet
         visible={!!restFor}
         title="REST TIMER"

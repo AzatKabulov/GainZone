@@ -4,10 +4,11 @@ import { router } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeInDown, FadeOutDown, useAnimatedStyle, withSpring } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeOutDown, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { haptic } from '@/lib/haptics';
+import { CALM } from '@/lib/motion';
 import { fmtElapsed } from '@/lib/stats';
 import { useNow } from '@/lib/useNow';
 import { useActive } from '@/store/active';
@@ -175,8 +176,8 @@ function LiveBar() {
 
 function Indicator({ active, color }: { active: boolean; color: string }) {
   const style = useAnimatedStyle(() => ({
-    opacity: withSpring(active ? 1 : 0),
-    transform: [{ scaleX: withSpring(active ? 1 : 0.2, { damping: 14 }) }],
+    opacity: withTiming(active ? 1 : 0, CALM),
+    transform: [{ scaleX: withTiming(active ? 1 : 0.2, CALM) }],
   }));
   return (
     <Animated.View

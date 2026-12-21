@@ -12,7 +12,6 @@ import Animated, {
   useSharedValue,
   withDelay,
   withSequence,
-  withSpring,
   withTiming,
   ZoomIn,
 } from 'react-native-reanimated';
@@ -20,6 +19,7 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { CALM } from '@/lib/motion';
 import { useFx, type Overlay, type Toast } from '@/store/fx';
 import { alpha, fonts, useTheme } from '@/theme';
 
@@ -154,8 +154,8 @@ function Celebration({ overlay }: { overlay: Overlay }) {
   useEffect(() => {
     wave.value = withTiming(1, { duration: 900, easing: Easing.out(Easing.cubic) });
     title.value = withSequence(
-      withTiming(1.12, { duration: 220, easing: Easing.out(Easing.back(2)) }),
-      withSpring(1, { damping: 9 }),
+      withTiming(1.06, { duration: 260, easing: Easing.out(Easing.cubic) }),
+      withTiming(1, CALM),
     );
   }, [wave, title]);
 
@@ -198,7 +198,7 @@ function Celebration({ overlay }: { overlay: Overlay }) {
         {particles.map((p, i) => (
           <Particle key={i} {...p} />
         ))}
-        <Animated.View entering={ZoomIn.springify().damping(10)} style={styles.badge}>
+        <Animated.View entering={ZoomIn.duration(280).easing(Easing.out(Easing.cubic))} style={styles.badge}>
           <View
             style={{
               width: 74,

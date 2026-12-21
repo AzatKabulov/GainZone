@@ -24,7 +24,7 @@ interface SettingsState {
   dashOrder: string[];
   /** Dashboard: hidden sections ("weekly") and tiles ("insights.weight"). */
   dashHidden: string[];
-  /** Muscle groups pinned to the dashboard. */
+  /** Muscle groups shown on the dashboard. */
   dashMuscles: string[];
   hydrated: boolean;
   set: (patch: Partial<Omit<SettingsState, 'set' | 'hydrated'>>) => void;

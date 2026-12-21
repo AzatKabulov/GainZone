@@ -11,7 +11,8 @@ import { todayKey } from '@/lib/date';
 import { dayStreak, weighDayKeys, workoutDayKeys } from '@/lib/dashboard';
 import { goBack } from '@/lib/nav';
 import { metricsSorted } from '@/lib/profile';
-import { finishedWorkouts, fmtKg, weekStreak } from '@/lib/stats';
+import { useStartedWorkouts } from '@/lib/started';
+import { fmtKg, weekStreak } from '@/lib/stats';
 import { useData } from '@/store/data';
 import { fonts, useTheme } from '@/theme';
 
@@ -21,13 +22,12 @@ export default function HabitScreen() {
   const weigh = kind === 'weigh';
   const { c, accent, onAccent } = useTheme();
   const insets = useSafeAreaInsets();
-  const workouts = useData((s) => s.workouts);
   const metrics = useData((s) => s.metrics);
   const today = todayKey();
   const [month, setMonth] = useState(today.slice(0, 7));
   const size = useCellSize(40);
 
-  const history = useMemo(() => finishedWorkouts(workouts), [workouts]);
+  const history = useStartedWorkouts();
   const sorted = useMemo(() => metricsSorted(metrics), [metrics]);
   const keys = useMemo(() => (weigh ? weighDayKeys(sorted) : workoutDayKeys(history)), [weigh, sorted, history]);
   const set = useMemo(() => new Set(keys), [keys]);

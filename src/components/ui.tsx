@@ -1,8 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, type ComponentProps, type ReactNode } from 'react';
 import {
   Pressable,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -17,13 +19,13 @@ import {
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { haptic } from '@/lib/haptics';
-import { alpha, fonts, radius, useTheme } from '@/theme';
+import { CALM } from '@/lib/motion';
+import { alpha, fonts, useTheme } from '@/theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -102,7 +104,7 @@ export function Press({
         rest.onPressIn?.(e);
       }}
       onPressOut={(e) => {
-        s.set(withSpring(1, { damping: 14, stiffness: 320 }));
+        s.set(withTiming(1, CALM));
         rest.onPressOut?.(e);
       }}
       onPress={(e) => {
@@ -156,7 +158,7 @@ export function Button({
         {
           height: small ? 40 : 54,
           paddingHorizontal: small ? 14 : 20,
-          borderRadius: small ? radius.sm : 12,
+          borderRadius: small ? 14 : 18,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',
@@ -195,7 +197,7 @@ export function Card({ style, children, ...rest }: ViewProps) {
       style={[
         {
           backgroundColor: c.surface,
-          borderRadius: radius.md + 2,
+          borderRadius: 20,
           borderWidth: 1,
           borderColor: c.border,
           padding: 16,
@@ -238,8 +240,8 @@ export function Chip({
       style={[
         {
           height: 34,
-          paddingHorizontal: 12,
-          borderRadius: 9,
+          paddingHorizontal: 13,
+          borderRadius: 17,
           borderWidth: 1,
           borderColor: border,
           backgroundColor: bg,
@@ -290,7 +292,7 @@ export function IconBtn({
           opacity: disabled ? 0.35 : 1,
           width: size,
           height: size,
-          borderRadius: size * 0.32,
+          borderRadius: size * 0.36,
           alignItems: 'center',
           justifyContent: 'center',
           backgroundColor: accentFill ? accent : c.surface2,
@@ -360,17 +362,48 @@ export function Input({ style, ...rest }: TextInputProps) {
       style={[
         {
           backgroundColor: c.surface2,
-          borderRadius: 12,
+          borderRadius: 16,
           borderWidth: 1,
           borderColor: c.border,
-          paddingHorizontal: 14,
-          paddingVertical: 13,
+          paddingHorizontal: 16,
+          paddingVertical: 14,
           fontFamily: fonts.body,
           fontSize: 16,
           color: c.text,
         },
         style,
       ]}
+    />
+  );
+}
+
+/* ───────────────────────────── Toggle ───────────────────────────── */
+
+export function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label?: string }) {
+  const { c, accent } = useTheme();
+  return (
+    <Switch
+      value={value}
+      onValueChange={onChange}
+      accessibilityLabel={label}
+      trackColor={{ true: accent, false: c.surface3 }}
+      thumbColor="#FFFFFF"
+      // iOS switches stick to the top of a row unless told otherwise
+      style={{ alignSelf: 'center' }}
+    />
+  );
+}
+
+/* ───────────────────────────── Edge fade ───────────────────────────── */
+
+/** Soft edge over a scrolling list, so content fades out under a header or button instead of being cut. */
+export function EdgeFade({ edge, color, size = 22 }: { edge: 'top' | 'bottom'; color: string; size?: number }) {
+  const clear = alpha(color, 0);
+  return (
+    <LinearGradient
+      pointerEvents="none"
+      colors={edge === 'top' ? [color, clear] : [clear, color]}
+      style={{ position: 'absolute', left: 0, right: 0, height: size, ...(edge === 'top' ? { top: 0 } : { bottom: 0 }) }}
     />
   );
 }

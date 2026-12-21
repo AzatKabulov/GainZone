@@ -1,32 +1,39 @@
 import { Ionicons } from '@expo/vector-icons';
-import { type ReactNode, useRef } from 'react';
-import { Pressable, Text } from 'react-native';
-import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
-import Animated, { type SharedValue, useAnimatedStyle, interpolate, Extrapolation } from 'react-native-reanimated';
+import { type ReactNode } from 'react';
+import { Pressable, View } from 'react-native';
+import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
+import Animated, { type SharedValue, Extrapolation, interpolate, useAnimatedStyle } from 'react-native-reanimated';
 
 import { haptic } from '@/lib/haptics';
-import { fonts, useTheme } from '@/theme';
+import { useTheme } from '@/theme';
 
-const ACTION_W = 84;
+const PILL_W = 68;
 
-/** Swipe a row left to reveal a red Delete button. */
-export function SwipeDelete({ children, onDelete, enabled = true }: { children: ReactNode; onDelete: () => void; enabled?: boolean }) {
-  const ref = useRef<SwipeableMethods>(null);
-  const del = () => {
-    haptic.warning();
-    // close first: rows keyed by index get reused for the next item
-    ref.current?.reset();
-    onDelete();
-  };
+/**
+ * Swipe a row left: it follows the finger and a rounded red button appears next to it. The row should
+ * reach the edges of its card (so it slides out under them instead of being cut off); `padX` / `padY`
+ * are the row's own paddings, which the button uses to line up with the visible part of the row.
+ */
+export function SwipeDelete({
+  children,
+  onDelete,
+  padX = 16,
+  padY = 0,
+  radius = 16,
+}: {
+  children: ReactNode;
+  onDelete: () => void;
+  padX?: number;
+  padY?: number;
+  radius?: number;
+}) {
   return (
     <Swipeable
-      ref={ref}
-      enabled={enabled}
-      friction={1.6}
+      friction={1}
       rightThreshold={36}
       overshootRight={false}
-      dragOffsetFromRight={-10}
-      renderRightActions={(progress, translation) => <Action progress={progress} translation={translation} onPress={del} />}
+      dragOffsetFromRight={-8}
+      renderRightActions={(progress) => <Action progress={progress} onPress={onDelete} padX={padX} padY={padY} radius={radius} />}
       onSwipeableWillOpen={() => haptic.tap()}
     >
       {children}
@@ -34,18 +41,24 @@ export function SwipeDelete({ children, onDelete, enabled = true }: { children: 
   );
 }
 
-function Action({ progress, onPress }: { progress: SharedValue<number>; translation: SharedValue<number>; onPress: () => void }) {
+function Action({ progress, onPress, padX, padY, radius }: { progress: SharedValue<number>; onPress: () => void; padX: number; padY: number; radius: number }) {
   const { c } = useTheme();
   const st = useAnimatedStyle(() => ({
-    opacity: interpolate(progress.value, [0, 0.4, 1], [0, 0.6, 1], Extrapolation.CLAMP),
-    transform: [{ scale: interpolate(progress.value, [0, 1], [0.7, 1], Extrapolation.CLAMP) }],
+    opacity: interpolate(progress.value, [0, 0.5, 1], [0, 0.8, 1], Extrapolation.CLAMP),
+    transform: [{ scale: interpolate(progress.value, [0, 1], [0.6, 1], Extrapolation.CLAMP) }],
   }));
   return (
-    <Pressable onPress={onPress} style={{ width: ACTION_W, backgroundColor: c.danger, alignItems: 'center', justifyContent: 'center' }}>
-      <Animated.View style={[{ alignItems: 'center', gap: 2 }, st]}>
-        <Ionicons name="trash" size={18} color="#fff" />
-        <Text style={{ fontFamily: fonts.semibold, fontSize: 12, color: '#fff' }}>Delete</Text>
+    <View style={{ width: PILL_W + padX, paddingRight: padX, paddingVertical: padY }}>
+      <Animated.View style={[{ flex: 1 }, st]}>
+        <Pressable
+          onPress={onPress}
+          accessibilityRole="button"
+          accessibilityLabel="Delete set"
+          style={({ pressed }) => ({ flex: 1, borderRadius: radius, backgroundColor: c.danger, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}
+        >
+          <Ionicons name="trash-outline" size={20} color="#fff" />
+        </Pressable>
       </Animated.View>
-    </Pressable>
+    </View>
   );
 }

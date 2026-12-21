@@ -1,9 +1,8 @@
-import type { IconName } from '@/components/ui';
-import { GROUPS, setCredit, type GroupId, type MuscleId } from '@/data/muscles';
+import { GROUPS, type GroupId, type MuscleId } from '@/data/muscles';
 import { addDays, dateKey, diffDays, startOfWeek, todayKey } from '@/lib/date';
 import { getExercise } from '@/lib/exercise';
 import { addExerciseToMuscles, emptyMuscleStats, isWorking, weeklySeries } from '@/lib/stats';
-import type { Metric, Template, Workout } from '@/store/data';
+import type { Metric, Workout } from '@/store/data';
 
 /* ─────────────────────── sections (what the dashboard is made of) ─────────────────────── */
 
@@ -15,33 +14,34 @@ export interface DashTile {
 export interface DashSection {
   id: string;
   title: string;
-  icon: IconName;
+  /** What the section shows, in one plain line. */
+  about: string;
   /** Tiles that can be switched on and off one by one inside the section. */
   tiles?: DashTile[];
 }
 
 /** Default order. A new section only has to be added here (and rendered in the dashboard screen). */
 export const DASH_SECTIONS: DashSection[] = [
-  { id: 'weekly', title: 'Weekly Workouts', icon: 'barbell-outline' },
+  { id: 'weekly', title: 'Weekly Workouts', about: 'What you did this week' },
   {
     id: 'insights',
     title: 'Insights & Analytics',
-    icon: 'analytics-outline',
+    about: 'Charts of your progress',
     tiles: [
-      { id: 'workouts', title: 'Workouts' },
+      { id: 'workouts', title: 'Workout Sets' },
       { id: 'weight', title: 'Weight Trend' },
     ],
   },
   {
     id: 'habits',
     title: 'Habits',
-    icon: 'checkmark-done-outline',
+    about: 'Your last 30 days',
     tiles: [
-      { id: 'weighin', title: 'Weigh-In' },
-      { id: 'workouts', title: 'Workouts' },
+      { id: 'weighin', title: 'Weigh-Ins' },
+      { id: 'workouts', title: 'Workout Days' },
     ],
   },
-  { id: 'muscles', title: 'Muscle Groups', icon: 'body-outline' },
+  { id: 'muscles', title: 'Muscle Groups', about: 'Sets in the last 7 days' },
 ];
 
 export const tileKey = (section: string, tile: string) => `${section}.${tile}`;
@@ -65,38 +65,45 @@ export function visibleTiles(section: DashSection, hidden: string[]): DashTile[]
   return (section.tiles ?? []).filter((t) => !hidden.includes(tileKey(section.id, t.id)));
 }
 
-/* ─────────────────────── weekly rings ─────────────────────── */
+/* ─────────────────────── customizing ─────────────────────── */
 
-export interface WeekPlan {
-  workouts: number;
-  muscles: number;
-  sets: number;
-  exercises: number;
+export interface DashPrefs {
+  dashOrder: string[];
+  dashHidden: string[];
+  dashMuscles: string[];
 }
 
-/**
- * What a normal week looks like, from the routines: the first `goal` routines in their list order
- * (cycling when there are fewer routines than workouts per week). Warm-up sets do not count.
- * A muscle counts when it gets a full or half credit from at least one exercise.
- */
-export function weekPlan(templates: Template[], goal: number): WeekPlan | null {
-  const list = templates.filter((t) => !t.deleted && t.exercises.length).sort((a, b) => a.sort_order - b.sort_order);
-  if (!list.length) return null;
-  const days = Math.max(1, goal);
-  const muscles = new Set<MuscleId>();
-  let sets = 0;
-  let exercises = 0;
-  for (let i = 0; i < days; i++) {
-    for (const te of list[i % list.length].exercises) {
-      const n = te.sets.filter((s) => s.type !== 'warmup').length;
-      if (!n) continue;
-      sets += n;
-      exercises++;
-      for (const [m, pct] of Object.entries(getExercise(te.exercise_id).m) as [MuscleId, number][]) if (setCredit(pct) > 0) muscles.add(m);
-    }
+/** What can be picked inside a section: its tiles, or the muscle groups for the muscles section. */
+export function sectionItems(s: DashSection, p: DashPrefs): { id: string; title: string; on: boolean }[] {
+  if (s.id === 'muscles') return [...UPPER_GROUPS, ...LOWER_GROUPS].map((id) => ({ id, title: groupInfo(id)?.name ?? id, on: p.dashMuscles.includes(id) }));
+  return (s.tiles ?? []).map((t) => ({ id: t.id, title: t.title, on: !p.dashHidden.includes(tileKey(s.id, t.id)) }));
+}
+
+/** A section is on the dashboard when it is switched on and has something to show. */
+export function sectionOn(s: DashSection, p: DashPrefs): boolean {
+  if (p.dashHidden.includes(s.id)) return false;
+  const items = sectionItems(s, p);
+  return !items.length || items.some((i) => i.on);
+}
+
+/** Switch a section on or off. Switching on a section with nothing picked brings its default content back. */
+export function toggleSection(s: DashSection, p: DashPrefs): Partial<DashPrefs> {
+  if (sectionOn(s, p)) return { dashHidden: [...p.dashHidden, s.id] };
+  const out: Partial<DashPrefs> = { dashHidden: p.dashHidden.filter((k) => k !== s.id) };
+  if (sectionItems(s, p).every((i) => !i.on)) {
+    if (s.id === 'muscles') out.dashMuscles = DEFAULT_MUSCLES;
+    else out.dashHidden = out.dashHidden!.filter((k) => !k.startsWith(tileKey(s.id, '')));
   }
-  return { workouts: days, muscles: muscles.size, sets, exercises };
+  return out;
 }
+
+/** Show or hide one item inside a section. */
+export function toggleItem(s: DashSection, id: string, p: DashPrefs): Partial<DashPrefs> {
+  const flip = (list: string[], k: string) => (list.includes(k) ? list.filter((x) => x !== k) : [...list, k]);
+  return s.id === 'muscles' ? { dashMuscles: flip(p.dashMuscles, id) } : { dashHidden: flip(p.dashHidden, tileKey(s.id, id)) };
+}
+
+/* ─────────────────────── this week ─────────────────────── */
 
 export interface WeekDone {
   workouts: number;
@@ -107,7 +114,7 @@ export interface WeekDone {
   minutes: number;
 }
 
-/** Everything logged since Monday of the current week (`list` = finished workouts). */
+/** Everything done since Monday of the current week (`list` = workouts you started, never routines). */
 export function weekDone(list: Workout[], weekStart = startOfWeek(todayKey())): WeekDone {
   const out: WeekDone = { workouts: 0, muscles: 0, sets: 0, exercises: 0, volume: 0, minutes: 0 };
   const stats = emptyMuscleStats();
@@ -124,6 +131,22 @@ export function weekDone(list: Workout[], weekStart = startOfWeek(todayKey())): 
   }
   out.muscles = Object.values(stats).filter((s) => s.sets > 0).length;
   return out;
+}
+
+export interface WeekDay {
+  key: string;
+  letter: string;
+  trained: boolean;
+  today: boolean;
+}
+
+/** Monday to Sunday of the current week, with the days you trained marked. */
+export function weekDays(keys: Set<string>, today = todayKey()): WeekDay[] {
+  const start = startOfWeek(today);
+  return ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((letter, i) => {
+    const key = addDays(start, i);
+    return { key, letter, trained: keys.has(key), today: key === today };
+  });
 }
 
 /** Average volume and minutes of the 4 weeks before this one; null when there is no history to compare to. */
@@ -225,7 +248,7 @@ export function dayStreak(keys: Set<string>, today = todayKey()): number {
 
 export const UPPER_GROUPS: GroupId[] = ['chest', 'back', 'shoulders', 'traps', 'biceps', 'triceps', 'forearms', 'abs'];
 export const LOWER_GROUPS: GroupId[] = ['legs'];
-export const DEFAULT_PINNED: GroupId[] = ['chest', 'back', 'biceps', 'triceps', 'shoulders', 'legs'];
+export const DEFAULT_MUSCLES: GroupId[] = ['chest', 'back', 'biceps', 'triceps', 'shoulders', 'legs'];
 
 export const groupInfo = (id: string) => GROUPS.find((g) => g.id === id);
 

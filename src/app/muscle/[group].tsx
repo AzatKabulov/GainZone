@@ -11,8 +11,8 @@ import { groupDaily, groupInfo, sumDays } from '@/lib/dashboard';
 import { addDays, diffDays, startOfWeek, todayKey } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
 import { goBack } from '@/lib/nav';
-import { finishedWorkouts, muscleStats } from '@/lib/stats';
-import { useData } from '@/store/data';
+import { useStartedWorkouts } from '@/lib/started';
+import { muscleStats } from '@/lib/stats';
 import { useSettings } from '@/store/settings';
 import { useTheme } from '@/theme';
 
@@ -22,10 +22,9 @@ export default function MuscleGroupScreen() {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const info = groupInfo(group);
-  const workouts = useData((s) => s.workouts);
-  const pinned = useSettings((s) => s.dashMuscles.includes(group));
+  const shown = useSettings((s) => s.dashMuscles.includes(group));
   const set = useSettings((s) => s.set);
-  const list = useMemo(() => finishedWorkouts(workouts), [workouts]);
+  const list = useStartedWorkouts();
   const daily = useMemo(() => groupDaily(list, group as never), [list, group]);
   const m30 = useMemo(() => muscleStats(list, 30), [list]);
   const today = todayKey();
@@ -69,12 +68,12 @@ export default function MuscleGroupScreen() {
           </>
         ) : null}
         <Button
-          label={pinned ? 'UNPIN FROM DASHBOARD' : 'PIN TO DASHBOARD'}
-          icon={pinned ? 'pin-outline' : 'pin'}
+          label={shown ? 'REMOVE FROM DASHBOARD' : 'SHOW ON DASHBOARD'}
+          icon={shown ? 'checkmark-circle' : 'add-circle-outline'}
           variant="outline"
           onPress={() => {
             haptic.tap();
-            set({ dashMuscles: pinned ? useSettings.getState().dashMuscles.filter((x) => x !== group) : [...useSettings.getState().dashMuscles, group] });
+            set({ dashMuscles: shown ? useSettings.getState().dashMuscles.filter((x) => x !== group) : [...useSettings.getState().dashMuscles, group] });
           }}
           style={{ marginTop: 24 }}
         />

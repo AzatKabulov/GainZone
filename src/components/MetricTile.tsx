@@ -31,7 +31,7 @@ export function MetricTile({
   onPress?: () => void;
   children?: ReactNode;
   style?: StyleProp<ViewStyle>;
-  /** Small control in the top-right corner (e.g. a pin). */
+  /** Small control in the top-right corner (e.g. add to dashboard). */
   corner?: ReactNode;
 }) {
   const { c } = useTheme();

@@ -8,7 +8,7 @@ import { LOWER_GROUPS, UPPER_GROUPS } from '@/lib/dashboard';
 import { goBack } from '@/lib/nav';
 import { useTheme } from '@/theme';
 
-/** All muscle groups, Upper and Lower. Tap a tile for its page, the pin puts it on the dashboard. */
+/** All muscle groups, Upper and Lower. Tap a tile for its page, + puts it on the dashboard. */
 export default function MusclesScreen() {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
@@ -33,7 +33,7 @@ function Grid({ ids }: { ids: string[] }) {
       {rows.map((r) => (
         <View key={r[0]} style={{ flexDirection: 'row', gap: 10 }}>
           {r.map((id) => (
-            <GroupTile key={id} id={id} pin />
+            <GroupTile key={id} id={id} pick />
           ))}
           {r.length === 1 ? <View style={{ flex: 1 }} /> : null}
         </View>

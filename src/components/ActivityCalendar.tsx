@@ -2,13 +2,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
-import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { GROUP_NAME, type GroupId, type MuscleId, MUSCLES } from '@/data/muscles';
 import { addDays, dateKey, dayNum, diffDays, monthLong, relativeLabel, startOfWeek, todayKey } from '@/lib/date';
 import { getExercise } from '@/lib/exercise';
 import { createPastWorkout } from '@/lib/workout';
 import { haptic } from '@/lib/haptics';
+import { MOVE } from '@/lib/motion';
 import { fmtDur, fmtVolume, isWorking, weekStreak, workoutsByDay } from '@/lib/stats';
 import type { Workout } from '@/store/data';
 import { alpha, fonts, useTheme } from '@/theme';
@@ -70,7 +71,7 @@ export function ActivityCalendar({ list, goal }: { list: Workout[]; goal: number
   };
 
   return (
-    <Animated.View layout={LinearTransition.springify().damping(20)}>
+    <Animated.View layout={MOVE}>
       <Card style={{ padding: 14 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           {open ? (

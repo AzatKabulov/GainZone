@@ -7,11 +7,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DurationSheet } from '@/components/DurationSheet';
 import { FxHost } from '@/components/FxHost';
 import { FieldLabel, SheetHeader, Stat } from '@/components/kit';
+import { NOTE_ICON } from '@/components/Notes';
 import { Button, Card, Empty, Input, Press, Section, Txt } from '@/components/ui';
 import { dateKey, relativeLabel } from '@/lib/date';
 import { getExercise, useExName } from '@/lib/exercise';
 import { haptic } from '@/lib/haptics';
 import { confirm } from '@/lib/menu';
+import { notesOf } from '@/lib/notes';
 import { FEELINGS, fmtDur, fmtKg, fmtSetValue, fmtVolume, workoutTotals } from '@/lib/stats';
 import { blankLoggedExercise, setSavedDuration, startOrAsk, startWorkoutFrom, templateFromExercises } from '@/lib/workout';
 import { setPickHandler } from '@/lib/pick';
@@ -195,14 +197,14 @@ export default function SessionScreen() {
                     );
                   })}
                 </View>
-                {we.note ? (
-                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: c.border }}>
-                    <Ionicons name="create-outline" size={14} color={c.textDim} style={{ marginTop: 2 }} />
+                {notesOf(we, w.started_at).map((x, k) => (
+                  <View key={x.id} style={{ flexDirection: 'row', gap: 8, marginTop: k ? 4 : 8, paddingTop: k ? 0 : 8, borderTopWidth: k ? 0 : 1, borderTopColor: c.border }}>
+                    <Ionicons name={NOTE_ICON} size={14} color={c.textDim} style={{ marginTop: 2 }} />
                     <Txt variant="small" color={c.textDim} style={{ flex: 1 }}>
-                      {we.note}
+                      {x.text}
                     </Txt>
                   </View>
-                ) : null}
+                ))}
               </Card>
             );
           })}
