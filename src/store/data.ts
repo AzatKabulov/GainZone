@@ -78,6 +78,8 @@ export interface WorkoutExercise {
   split?: boolean;
   /** neighbours with the same id form a superset */
   superset?: string | null;
+  /** what the routine had here, when the exercise was swapped during the workout */
+  replaced_from?: string | null;
   sets: SetEntry[];
 }
 

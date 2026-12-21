@@ -7,7 +7,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { fmtRest, REST_PRESETS } from '@/components/ExerciseBlock';
 import { FxHost } from '@/components/FxHost';
+import { MenuHost } from '@/components/MenuHost';
 import { NOTE_ICON, NoteLines, NoteSheet } from '@/components/Notes';
+import { ReorderSheet } from '@/components/ReorderSheet';
 import { SwipeDelete } from '@/components/SwipeDelete';
 import { ExerciseThumb, FieldLabel, SheetHeader } from '@/components/kit';
 import { Button, EdgeFade, Empty, Input, Press, Txt } from '@/components/ui';
@@ -21,7 +23,7 @@ import { notesOf, withNotes } from '@/lib/notes';
 import { setPickHandler } from '@/lib/pick';
 import { fmtKg } from '@/lib/stats';
 import { linkWithNext, normalizeSupersets, supersetInfo, unlink, type SupersetInfo } from '@/lib/superset';
-import { startOrAsk, startWorkout } from '@/lib/workout';
+import { inOrder, startOrAsk, startWorkout } from '@/lib/workout';
 import { useData, uuid, type TemplateExercise, type TemplateSet } from '@/store/data';
 import { useFx } from '@/store/fx';
 import { alpha, fonts, useTheme } from '@/theme';
@@ -40,6 +42,7 @@ export default function RoutineEditor() {
   const [name, setName] = useState(existing?.name ?? '');
   const [items, setItems] = useState<TemplateExercise[]>(() => withSetIds(existing?.exercises ?? []));
   const [notesFor, setNotesFor] = useState<string | null>(null);
+  const [reorderOpen, setReorderOpen] = useState(false);
   const noteItem = items.find((t) => t.id === notesFor);
   // when notes from older builds (which had no date) were written, as far as we know
   const [since] = useState(() => existing?.created_at ?? nowIso());
@@ -79,7 +82,6 @@ export default function RoutineEditor() {
     useFx.getState().info(isNew ? 'ROUTINE CREATED' : 'ROUTINE SAVED', clean);
     if (thenStart && tid) {
       const id = tid;
-      router.dismissAll();
       startOrAsk(() => startWorkout(id));
     } else goBack();
   };
@@ -118,20 +120,12 @@ export default function RoutineEditor() {
               <RoutineExercise
                 t={t}
                 since={since}
-                first={i === 0}
-                last={i === items.length - 1}
                 superset={supers[i]}
                 canLinkNext={i < items.length - 1 && !(t.superset && items[i + 1].superset === t.superset)}
                 onSuperset={(join) => setItems((l) => (join ? linkWithNext(l, i) : unlink(l, i)))}
                 onChange={(fn) => patchItem(t.id, fn)}
                 onNotes={() => setNotesFor(t.id)}
-                onMove={(dir) =>
-                  setItems((l) => {
-                    const n = [...l];
-                    [n[i], n[i + dir]] = [n[i + dir], n[i]];
-                    return normalizeSupersets(n);
-                  })
-                }
+                onReorder={items.length > 1 ? () => setReorderOpen(true) : undefined}
                 onRemove={() => setItems((l) => normalizeSupersets(l.filter((x) => x.id !== t.id)))}
               />
             </Animated.View>
@@ -159,6 +153,8 @@ export default function RoutineEditor() {
         onChange={(notes) => noteItem && patchItem(noteItem.id, (x) => withNotes(x, notes))}
         onClose={() => setNotesFor(null)}
       />
+      <ReorderSheet visible={reorderOpen} items={items} onApply={(ids) => setItems((l) => normalizeSupersets(inOrder(l, ids)))} onClose={() => setReorderOpen(false)} />
+      <MenuHost />
       <FxHost inSheet />
     </View>
   );
@@ -183,26 +179,23 @@ const CARD_PAD = 16;
 function RoutineExercise({
   t,
   since,
-  first,
-  last,
   superset,
   canLinkNext,
   onSuperset,
   onChange,
   onNotes,
-  onMove,
+  onReorder,
   onRemove,
 }: {
   t: TemplateExercise;
   since: string;
-  first: boolean;
-  last: boolean;
   superset: SupersetInfo | null;
   canLinkNext: boolean;
   onSuperset: (join: boolean) => void;
   onChange: (fn: (t: TemplateExercise) => TemplateExercise) => void;
   onNotes: () => void;
-  onMove: (dir: -1 | 1) => void;
+  /** missing when there is nothing to reorder */
+  onReorder?: () => void;
   onRemove: () => void;
 }) {
   const { c, accent } = useTheme();
@@ -226,8 +219,7 @@ function RoutineExercise({
       ...(canSplit ? [{ label: split ? 'One reps field' : 'Left / right reps', onPress: () => onChange((x) => ({ ...x, split: !split })) }] : []),
       ...(canLinkNext ? [{ label: 'Superset with next exercise', onPress: () => onSuperset(true) }] : []),
       ...(superset ? [{ label: 'Remove from superset', onPress: () => onSuperset(false) }] : []),
-      ...(!first ? [{ label: 'Move up', onPress: () => onMove(-1) }] : []),
-      ...(!last ? [{ label: 'Move down', onPress: () => onMove(1) }] : []),
+      ...(onReorder ? [{ label: 'Reorder exercises', onPress: onReorder }] : []),
       {
         label: 'Replace exercise',
         onPress: () => {
@@ -255,15 +247,26 @@ function RoutineExercise({
     >
       <View style={{ paddingHorizontal: CARD_PAD }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <ExerciseThumb ex={ex} size={46} />
-          <View style={{ flex: 1 }}>
-            <Txt variant="title" numberOfLines={2} style={{ fontSize: 17, lineHeight: 22 }}>
-              {exName(ex)}
-            </Txt>
-            {superset ? (
-              <Text style={{ fontFamily: fonts.mono, fontSize: 10, letterSpacing: 1.4, color: superset.color, marginTop: 2 }}>SUPERSET {superset.letter}</Text>
-            ) : null}
-          </View>
+          <Press
+            scaleTo={0.98}
+            delayLongPress={350}
+            onLongPress={() => {
+              haptic.medium();
+              onReorder?.();
+            }}
+            accessibilityHint="Press and hold to reorder"
+            style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}
+          >
+            <ExerciseThumb ex={ex} size={46} />
+            <View style={{ flex: 1 }}>
+              <Txt variant="title" numberOfLines={2} style={{ fontSize: 17, lineHeight: 22 }}>
+                {exName(ex)}
+              </Txt>
+              {superset ? (
+                <Text style={{ fontFamily: fonts.mono, fontSize: 10, letterSpacing: 1.4, color: superset.color, marginTop: 2 }}>SUPERSET {superset.letter}</Text>
+              ) : null}
+            </View>
+          </Press>
           <Press hitSlop={8} scaleTo={0.9} onPress={menu} accessibilityLabel="Exercise options" style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="ellipsis-horizontal" size={20} color={c.textDim} />
           </Press>

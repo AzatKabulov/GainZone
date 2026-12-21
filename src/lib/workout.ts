@@ -22,6 +22,7 @@ import { openMenu } from './menu';
 import { notesOf, withNotes } from './notes';
 import { linkWithNext, normalizeSupersets, unlink } from './superset';
 import { skipRest, startRest, warmUpAudio } from './rest';
+import { openWorkout } from './workoutSheet';
 import {
   e1rm,
   exerciseRecords,
@@ -166,8 +167,19 @@ export function addExercises(ids: string[]) {
 
 export function replaceExercise(weId: string, exerciseId: string) {
   mapEx(weId, (we) => {
+    if (we.exercise_id === exerciseId) return we;
     const fresh = buildExercise(exerciseId);
-    return { ...fresh, id: we.id, note: we.note, notes: we.notes, superset: we.superset ?? null, sets: fresh.sets.length ? fresh.sets : we.sets };
+    // remember what the routine originally had (A → B → C stays "from A"; going back to A clears it)
+    const original = we.replaced_from ?? we.exercise_id;
+    return {
+      ...fresh,
+      id: we.id,
+      note: we.note,
+      notes: we.notes,
+      superset: we.superset ?? null,
+      replaced_from: original === exerciseId ? null : original,
+      sets: fresh.sets.length ? fresh.sets : we.sets,
+    };
   });
 }
 
@@ -175,15 +187,15 @@ export function removeExercise(weId: string) {
   patchWorkout((w) => ({ ...w, exercises: normalizeSupersets(w.exercises.filter((we) => we.id !== weId)) }));
 }
 
-export function moveExercise(weId: string, dir: -1 | 1) {
-  patchWorkout((w) => {
-    const i = w.exercises.findIndex((we) => we.id === weId);
-    const j = i + dir;
-    if (i < 0 || j < 0 || j >= w.exercises.length) return w;
-    const list = [...w.exercises];
-    [list[i], list[j]] = [list[j], list[i]];
-    return { ...w, exercises: normalizeSupersets(list) };
-  });
+/** Put the exercises in the given order. */
+export function reorderExercises(ids: string[]) {
+  patchWorkout((w) => ({ ...w, exercises: normalizeSupersets(inOrder(w.exercises, ids)) }));
+}
+
+/** The rows sorted like `ids`; rows that aren't listed stay at the end. */
+export function inOrder<T extends { id: string }>(rows: T[], ids: string[]): T[] {
+  const at = (r: T) => (ids.includes(r.id) ? ids.indexOf(r.id) : ids.length);
+  return [...rows].sort((a, b) => at(a) - at(b));
 }
 
 /** Superset this exercise with the one below it (or leave its superset). */
@@ -453,11 +465,15 @@ export function finishWorkout(): string | null {
 
 /**
  * Start a workout and open it. If another one is still running, ask first: resume it, or discard it and
- * start the new one (never silently replace or silently resume).
+ * start the new one (never silently replace or silently resume). Screens on top of the tabs are closed,
+ * because the workout page lives over the tabs.
  */
-export function startOrAsk(start: () => void, opts: { replace?: boolean } = {}) {
+export function startOrAsk(start: () => void) {
   const live = useActive.getState().workout;
-  const open = () => (opts.replace ? router.replace('/workout') : router.push('/workout'));
+  const open = () => {
+    if (router.canDismiss()) router.dismissAll();
+    openWorkout();
+  };
   const go = () => {
     start();
     open();

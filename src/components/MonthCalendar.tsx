@@ -1,5 +1,5 @@
 import { type ReactNode } from 'react';
-import { useWindowDimensions, View } from 'react-native';
+import { View } from 'react-native';
 
 import { dateKey, monthLong } from '@/lib/date';
 import { IconBtn, Txt } from './ui';
@@ -22,12 +22,6 @@ export function shiftMonth(month: string, n: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
-/** Cell size so 7 columns fit the screen (minus `inset` of horizontal padding). */
-export function useCellSize(inset = 40): number {
-  const { width } = useWindowDimensions();
-  return Math.floor((Math.min(width, 520) - inset - GAP * 6) / 7);
-}
-
 /** ‹ NOVEMBER 2026 › */
 export function MonthHeader({ month, onShift, canNext = true }: { month: string; onShift: (n: number) => void; canNext?: boolean }) {
   const [y, m] = month.split('-').map(Number);
@@ -42,20 +36,31 @@ export function MonthHeader({ month, onShift, canNext = true }: { month: string;
   );
 }
 
-/** Weekday letters + the month's days; each day is drawn by `renderDay`. */
-export function MonthGrid({ month, size, renderDay }: { month: string; size: number; renderDay: (day: string) => ReactNode }) {
+/**
+ * Weekday letters + the month's days, one row per week. The seven columns share the width, so a
+ * day always sits under its own weekday whatever the padding around the calendar is.
+ */
+export function MonthGrid({ month, renderDay }: { month: string; renderDay: (day: string) => ReactNode }) {
+  const cells = monthCells(month);
+  const weeks = Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7));
   return (
-    <View>
-      <View style={{ flexDirection: 'row', gap: GAP, marginBottom: 8 }}>
+    <View style={{ width: '100%', maxWidth: 480, alignSelf: 'center', gap: GAP }}>
+      <View style={{ flexDirection: 'row', gap: GAP, marginBottom: 2 }}>
         {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
-          <Txt key={i} variant="label" style={{ width: size, textAlign: 'center', fontSize: 9 }}>
+          <Txt key={i} variant="label" style={{ flex: 1, textAlign: 'center', fontSize: 9 }}>
             {d}
           </Txt>
         ))}
       </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: GAP }}>
-        {monthCells(month).map((k, i) => (k ? <View key={k}>{renderDay(k)}</View> : <View key={`pad${i}`} style={{ width: size, height: size }} />))}
-      </View>
+      {weeks.map((week, w) => (
+        <View key={w} style={{ flexDirection: 'row', gap: GAP }}>
+          {week.map((k, i) => (
+            <View key={i} style={{ flex: 1, aspectRatio: 1 }}>
+              {k ? renderDay(k) : null}
+            </View>
+          ))}
+        </View>
+      ))}
     </View>
   );
 }

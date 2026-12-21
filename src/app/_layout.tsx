@@ -14,6 +14,7 @@ import { useEffect, useMemo } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { FxHost } from '@/components/FxHost';
+import { MenuHost } from '@/components/MenuHost';
 import { WorkoutEngine } from '@/components/WorkoutEngine';
 import { useActive } from '@/store/active';
 import { startAuth, useAuth } from '@/store/auth';
@@ -88,7 +89,6 @@ export default function RootLayout() {
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.c.bg } }}>
           <Stack.Protected guard={signedIn}>
             <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="workout" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
             <Stack.Screen name="routine/[id]" options={sheet} />
             <Stack.Screen name="pick" options={sheet} />
             <Stack.Screen name="exercise/[id]" options={sheet} />
@@ -96,6 +96,7 @@ export default function RootLayout() {
             <Stack.Screen name="session/[id]" options={sheet} />
             <Stack.Screen name="stats" options={sheet} />
             <Stack.Screen name="history" options={sheet} />
+            <Stack.Screen name="year" options={sheet} />
             <Stack.Screen name="metric" options={sheet} />
             <Stack.Screen name="habit/[kind]" options={sheet} />
             <Stack.Screen name="muscles" options={sheet} />
@@ -108,6 +109,7 @@ export default function RootLayout() {
           </Stack.Protected>
         </Stack>
         <WorkoutEngine />
+        <MenuHost />
         <FxHost />
       </ThemeProvider>
     </GestureHandlerRootView>

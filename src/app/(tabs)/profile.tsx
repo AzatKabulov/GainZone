@@ -4,12 +4,14 @@ import { useMemo } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
 import { LineChart } from '@/components/charts';
-import { Stat } from '@/components/kit';
+import { ExerciseThumb, Stat } from '@/components/kit';
 import { BUILD } from '@/lib/build';
-import { Button, Card, IconBtn, Press, Screen, ScreenTitle, Section, TAB_BAR_SPACE, Txt } from '@/components/ui';
+import { Button, Card, IconBtn, Press, ProgressBar, Screen, ScreenTitle, Section, TAB_BAR_SPACE, Txt } from '@/components/ui';
+import { dateKey, diffDays, todayKey } from '@/lib/date';
 import { getExercise, useExName } from '@/lib/exercise';
 import { bmi, metricsSorted, useProfile } from '@/lib/profile';
-import { e1rm, finishedWorkouts, fmtKg, fmtVolume, isWorking, weekStreak } from '@/lib/stats';
+import { liftTrends, milestones, PR_LABEL, recentPRs } from '@/lib/records';
+import { finishedWorkouts, fmtKg, fmtVolume, weekStreak } from '@/lib/stats';
 import { useActive } from '@/store/active';
 import { useAuth } from '@/store/auth';
 import { useData } from '@/store/data';
@@ -38,22 +40,17 @@ export default function ProfileScreen() {
     let sets = 0;
     let prs = 0;
     let sec = 0;
-    const best = new Map<string, number>();
     for (const w of list) {
       volume += w.volume;
       sets += w.sets_count;
       prs += w.prs_count;
       sec += w.duration_sec;
-      for (const we of w.exercises)
-        for (const s of we.sets) {
-          if (!isWorking(s)) continue;
-          const e = e1rm(s.weight, s.reps);
-          if (e > (best.get(we.exercise_id) ?? 0)) best.set(we.exercise_id, e);
-        }
     }
-    const lifts = [...best.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
-    return { volume, sets, prs, hours: sec / 3600, lifts };
+    return { volume, sets, prs, hours: sec / 3600 };
   }, [list]);
+  const prs = useMemo(() => recentPRs(list, 5), [list]);
+  const lifts = useMemo(() => liftTrends(list, 5), [list]);
+  const goals = useMemo(() => milestones(list), [list]);
 
   const displayName = profile?.name || name || session?.user.email?.split('@')[0] || 'Athlete';
   const initials = displayName.trim().charAt(0).toUpperCase();
@@ -76,8 +73,7 @@ export default function ProfileScreen() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: TAB_BAR_SPACE + (live ? 70 : 0) }} showsVerticalScrollIndicator={false}>
-        <ScreenTitle kicker={session?.user.email?.toUpperCase() ?? 'GUEST'} title="YOU"
-right={<IconBtn icon="settings-outline" onPress={() => router.push('/settings')} />} />
+        <ScreenTitle kicker={session?.user.email?.toUpperCase() ?? 'GUEST'} title="YOU" right={<IconBtn icon="settings-outline" onPress={() => router.push('/settings')} />} />
 
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
           <View style={{ width: 58, height: 58, borderRadius: 18, backgroundColor: accent, alignItems: 'center', justifyContent: 'center' }}>
@@ -119,6 +115,78 @@ right={<IconBtn icon="settings-outline" onPress={() => router.push('/settings')}
           ) : null}
         </Card>
 
+        {/* records */}
+        {prs.length ? (
+          <>
+            <Section label="RECENT RECORDS" count={prs.length} style={{ marginTop: 24, marginBottom: 12 }} />
+            <Card style={{ paddingVertical: 4 }}>
+              {prs.map((p, i) => {
+                const ago = diffDays(dateKey(new Date(p.at)), todayKey());
+                return (
+                  <Press key={p.exerciseId} scaleTo={0.985} onPress={() => router.push(`/exercise/${p.exerciseId}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderTopColor: c.border }}>
+                    <ExerciseThumb ex={getExercise(p.exerciseId)} size={36} />
+                    <View style={{ flex: 1 }}>
+                      <Txt variant="title" numberOfLines={1} style={{ fontSize: 15 }}>
+                        {exName(getExercise(p.exerciseId))}
+                      </Txt>
+                      <Txt variant="label" color={c.textFaint} style={{ fontSize: 9, marginTop: 2 }}>
+                        {PR_LABEL[p.kind]} · {ago <= 0 ? 'TODAY' : `${ago}D AGO`}
+                      </Txt>
+                    </View>
+                    <Text style={{ fontFamily: fonts.display, fontSize: 22, color: c.text }}>{p.text}</Text>
+                  </Press>
+                );
+              })}
+            </Card>
+          </>
+        ) : null}
+
+        {/* strongest lifts */}
+        {lifts.length ? (
+          <>
+            <Section label="STRONGEST LIFTS · EST. 1RM" style={{ marginTop: 24, marginBottom: 12 }} />
+            <Card style={{ paddingVertical: 4 }}>
+              {lifts.map((l, i) => (
+                <Press key={l.exerciseId} scaleTo={0.985} onPress={() => router.push(`/exercise/${l.exerciseId}`)} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderTopColor: c.border, gap: 10 }}>
+                  <ExerciseThumb ex={getExercise(l.exerciseId)} size={34} />
+                  <Txt variant="title" style={{ flex: 1, fontSize: 15 }} numberOfLines={1}>
+                    {exName(getExercise(l.exerciseId))}
+                  </Txt>
+                  {l.delta ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+                      <Ionicons name={l.delta > 0 ? 'caret-up' : 'caret-down'} size={11} color={l.delta > 0 ? c.success : c.danger} />
+                      <Text style={{ fontFamily: fonts.mono, fontSize: 11, color: l.delta > 0 ? c.success : c.danger }}>{fmtKg(Math.abs(l.delta))}</Text>
+                    </View>
+                  ) : null}
+                  <Text style={{ fontFamily: fonts.display, fontSize: 22, color: c.text, minWidth: 54, textAlign: 'right' }}>{fmtKg(l.e1rm)}</Text>
+                  <Txt variant="label">KG</Txt>
+                </Press>
+              ))}
+            </Card>
+          </>
+        ) : null}
+
+        {/* next goals */}
+        {list.length ? (
+          <>
+            <Section label="NEXT GOALS" style={{ marginTop: 24, marginBottom: 12 }} />
+            <Card style={{ gap: 16 }}>
+              {goals.map((g) => (
+                <View key={g.label}>
+                  <View style={{ flexDirection: 'row', alignItems: 'baseline', marginBottom: 8 }}>
+                    <Txt variant="label" style={{ flex: 1 }}>
+                      {g.label}
+                    </Txt>
+                    <Text style={{ fontFamily: fonts.display, fontSize: 18, color: c.text }}>{g.valueText}</Text>
+                    <Text style={{ fontFamily: fonts.display, fontSize: 18, color: c.textFaint }}> / {g.targetText}</Text>
+                  </View>
+                  <ProgressBar value={g.value / g.target} />
+                </View>
+              ))}
+            </Card>
+          </>
+        ) : null}
+
         <Section label="LIFETIME" action="STATS →" onAction={() => router.push('/stats')} style={{ marginTop: 24, marginBottom: 12 }} />
         <Card>
           <View style={{ flexDirection: 'row' }}>
@@ -133,25 +201,6 @@ right={<IconBtn icon="settings-outline" onPress={() => router.push('/settings')}
             <Stat label="PRS" value={String(totals.prs)} color={totals.prs ? '#F5C542' : undefined} />
           </View>
         </Card>
-
-        {totals.lifts.length ? (
-          <>
-            <Section label="BEST LIFTS · EST. 1RM" count={totals.lifts.length} style={{ marginTop: 24, marginBottom: 12 }} />
-            <Card style={{ paddingVertical: 4 }}>
-              {totals.lifts.map(([eid, v], i) => (
-                <Press key={eid} scaleTo={0.985} onPress={() => router.push(`/exercise/${eid}`)} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderTopColor: c.border }}>
-                  <Txt variant="title" style={{ flex: 1, fontSize: 15 }} numberOfLines={1}>
-                    {exName(getExercise(eid))}
-                  </Txt>
-                  <Text style={{ fontFamily: fonts.display, fontSize: 22, color: c.text }}>{fmtKg(Math.round(v * 10) / 10)}</Text>
-                  <Txt variant="label" style={{ marginLeft: 4 }}>
-                    KG
-                  </Txt>
-                </Press>
-              ))}
-            </Card>
-          </>
-        ) : null}
 
         <Button label="FULL STATISTICS" icon="stats-chart" variant="outline" onPress={() => router.push('/stats')} style={{ marginTop: 22 }} />
         <Txt variant="label" color={c.textFaint} style={{ textAlign: 'center', marginTop: 18, fontSize: 9 }}>

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { type ComponentRef, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -9,7 +9,7 @@ import { MOVE } from '@/lib/motion';
 import { noteDate, putNote } from '@/lib/notes';
 import type { ExNote } from '@/store/data';
 import { alpha, fonts, useTheme } from '@/theme';
-import { Backdrop, SHEET_IN } from './Backdrop';
+import { Backdrop, SheetGrab, SheetModal, SheetPanel, useSheetDrag } from './Backdrop';
 import { Button, Press, Txt } from './ui';
 
 /** The one icon used for notes everywhere (pencil on paper). */
@@ -54,9 +54,9 @@ interface SheetProps {
 /** Bottom sheet to write notes for an exercise: as many as you like, tap one to change it, × removes it. */
 export function NoteSheet({ visible, ...props }: SheetProps & { visible: boolean }) {
   return (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={props.onClose}>
+    <SheetModal visible={visible} onClose={props.onClose}>
       {visible ? <Body {...props} /> : null}
-    </Modal>
+    </SheetModal>
   );
 }
 
@@ -68,6 +68,16 @@ function Body({ title, notes, earlier = [], onChange, onClose }: SheetProps) {
   const [editing, setEditing] = useState<string | null>(null);
   const ready = !!text.trim();
 
+  // what is still in the field is kept too, however the sheet is closed
+  const drag = useSheetDrag(() => {
+    if (ready) onChange(putNote(notes, text, editing));
+    onClose();
+  });
+  const done = () => {
+    input.current?.blur();
+    drag.close();
+  };
+
   const commit = () => {
     if (!ready) return;
     onChange(putNote(notes, text, editing));
@@ -76,11 +86,6 @@ function Body({ title, notes, earlier = [], onChange, onClose }: SheetProps) {
     haptic.light();
     // stay in the field, ready for the next note
     input.current?.focus();
-  };
-  // what is still in the field is kept too, however the sheet is closed
-  const done = () => {
-    commit();
-    onClose();
   };
   const edit = (n: ExNote) => {
     const rest = ready ? putNote(notes, text, editing) : notes;
@@ -100,20 +105,20 @@ function Body({ title, notes, earlier = [], onChange, onClose }: SheetProps) {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end' }}>
-      <Backdrop onPress={done} />
-      <Animated.View
-        entering={SHEET_IN}
-        style={{ maxHeight: '86%', backgroundColor: c.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 1, borderColor: c.border, paddingTop: 12, paddingBottom: insets.bottom + 16 }}
+      <Backdrop onPress={done} drag={drag} />
+      <SheetPanel
+        drag={drag}
+        style={{ maxHeight: '86%', backgroundColor: c.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 1, borderColor: c.border, paddingBottom: insets.bottom + 16 }}
       >
-        <View style={{ alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: c.borderStrong, marginBottom: 14 }} />
-        <View style={{ paddingHorizontal: 20 }}>
+        <SheetGrab drag={drag} style={{ paddingTop: 12, paddingHorizontal: 20 }}>
+          <View style={{ alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: c.borderStrong, marginBottom: 14 }} />
           <Txt variant="label" color={accent}>
             NOTES
           </Txt>
           <Txt variant="h2" numberOfLines={1} style={{ marginTop: 4 }}>
             {title.toUpperCase()}
           </Txt>
-        </View>
+        </SheetGrab>
 
         <ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, gap: 8 }}>
           {earlier.map((n) => (
@@ -167,7 +172,7 @@ function Body({ title, notes, earlier = [], onChange, onClose }: SheetProps) {
           </Press>
         </View>
         <Button label="DONE" small onPress={done} style={{ marginTop: 14, marginHorizontal: 20, height: 46 }} />
-      </Animated.View>
+      </SheetPanel>
     </KeyboardAvoidingView>
   );
 }

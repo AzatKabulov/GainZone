@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LineChart } from '@/components/charts';
 import { ExerciseDemo } from '@/components/ExerciseDemo';
 import { FxHost } from '@/components/FxHost';
+import { MenuHost } from '@/components/MenuHost';
 import { SheetHeader, Stat } from '@/components/kit';
 import { Button, Card, Chip, ProgressBar, Section, Txt } from '@/components/ui';
 import { muscleBreakdown } from '@/data/exercises';
@@ -182,6 +183,7 @@ export default function ExerciseScreen() {
           </View>
         ) : null}
       </ScrollView>
+      <MenuHost />
       <FxHost inSheet />
     </View>
   );

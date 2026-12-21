@@ -1,11 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { useState } from 'react';
-import { Modal, Platform, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, FadeOutDown } from 'react-native-reanimated';
+import { Modal, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
+import Animated, { Easing, Extrapolation, FadeIn, FadeInDown, FadeOutDown, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { exName, getExercise } from '@/lib/exercise';
+import { GLIDE } from '@/lib/motion';
 import { adjustRest, skipRest } from '@/lib/rest';
 import { fmtElapsed, fmtKg, fmtReps } from '@/lib/stats';
 import { useNow } from '@/lib/useNow';
@@ -52,7 +55,8 @@ export function RestDock() {
   if (!rest) return null;
   const open = openId !== null && openId === (rest.id ?? 0);
   const left = Math.max(0, (rest.endsAt - now) / 1000);
-  const progress = left / Math.max(1, rest.total);
+  // the ring fills as the rest passes: empty when it starts, full when it is over
+  const progress = 1 - left / Math.max(1, rest.total);
 
   return (
     <>
@@ -95,7 +99,9 @@ export function RestDock() {
         </Press>
       </Animated.View>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpenId(null)}>
-        <RestFull left={left} progress={progress} total={rest.total} next={next} onClose={() => setOpenId(null)} />
+        <GestureHandlerRootView style={{ flex: 1 }}>
+          <RestFull left={left} progress={progress} total={rest.total} next={next} onClose={() => setOpenId(null)} />
+        </GestureHandlerRootView>
       </Modal>
     </>
   );
@@ -104,56 +110,83 @@ export function RestDock() {
 function RestFull({ left, progress, total, next, onClose }: { left: number; progress: number; total: number; next: ReturnType<typeof useNextSet>; onClose: () => void }) {
   const { c, accent, isDark } = useTheme();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  // swipe down anywhere to put the timer away (the rest keeps running in the dock)
+  const y = useSharedValue(0);
+  const swipe = usePanGesture({
+    activeOffsetY: [-10000, 10],
+    failOffsetX: [-30, 30],
+    onUpdate: (e) => {
+      'worklet';
+      y.value = Math.max(0, e.translationY);
+    },
+    onDeactivate: (e) => {
+      'worklet';
+      if (y.value > 110 || e.velocityY > 900) {
+        y.value = withTiming(height, { duration: 220, easing: Easing.out(Easing.cubic) }, () => scheduleOnRN(onClose));
+      } else {
+        y.set(withSpring(0, GLIDE));
+      }
+    },
+  });
+  const dragStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: y.value }],
+    opacity: interpolate(y.value, [0, height * 0.5], [1, 0.25], Extrapolation.CLAMP),
+  }));
   return (
-    <Animated.View entering={FadeIn.duration(220)} style={{ flex: 1 }}>
-      {Platform.OS === 'ios' ? <BlurView intensity={50} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} /> : null}
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: isDark ? 'rgba(5,5,6,0.9)' : 'rgba(241,238,231,0.94)' }]} />
-      <View style={{ flex: 1, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 20, paddingHorizontal: 24 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Txt variant="label" color={accent} style={{ flex: 1 }}>
-            REST
-          </Txt>
-          <Press tapHaptic scaleTo={0.9} onPress={onClose} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="chevron-down" size={22} color={c.text} />
-          </Press>
-        </View>
+    <GestureDetector gesture={swipe}>
+      <Animated.View style={[{ flex: 1 }, dragStyle]}>
+        <Animated.View entering={FadeIn.duration(220)} style={{ flex: 1 }}>
+          {Platform.OS === 'ios' ? <BlurView intensity={50} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} /> : null}
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: isDark ? 'rgba(5,5,6,0.9)' : 'rgba(241,238,231,0.94)' }]} />
+          <View style={{ flex: 1, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 20, paddingHorizontal: 24 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Txt variant="label" color={accent} style={{ flex: 1 }}>
+                REST
+              </Txt>
+              <Press tapHaptic scaleTo={0.9} onPress={onClose} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="chevron-down" size={22} color={c.text} />
+              </Press>
+            </View>
 
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ProgressRing value={progress} size={290} stroke={12}>
-            <Text style={{ fontFamily: fonts.display, fontSize: 104, lineHeight: 104, color: c.text, letterSpacing: 1 }}>{fmtElapsed(Math.ceil(left))}</Text>
-            <Text style={{ fontFamily: fonts.mono, fontSize: 11, letterSpacing: 1.6, color: c.textDim, marginTop: 4 }}>OF {fmtElapsed(total)}</Text>
-          </ProgressRing>
+            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+              <ProgressRing value={progress} size={290} stroke={12}>
+                <Text style={{ fontFamily: fonts.display, fontSize: 104, lineHeight: 104, color: c.text, letterSpacing: 1 }}>{fmtElapsed(Math.ceil(left))}</Text>
+                <Text style={{ fontFamily: fonts.mono, fontSize: 11, letterSpacing: 1.6, color: c.textDim, marginTop: 4 }}>OF {fmtElapsed(total)}</Text>
+              </ProgressRing>
 
-          {next ? (
-            <Animated.View entering={FadeInDown.delay(80).duration(320)} style={{ marginTop: 36, alignItems: 'center', gap: 6 }}>
-              <Txt variant="label">UP NEXT</Txt>
-              <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: fonts.semibold, fontSize: 18, color: c.text }}>
-                {next.name}
-              </Text>
-              <Text style={{ fontFamily: fonts.display, fontSize: 28, color: accent, letterSpacing: 0.8 }}>
-                {next.set}
-                {next.target ? ` · ${next.target}` : ''}
-              </Text>
-            </Animated.View>
-          ) : null}
-        </View>
+              {next ? (
+                <Animated.View entering={FadeInDown.delay(80).duration(320)} style={{ marginTop: 36, alignItems: 'center', gap: 6 }}>
+                  <Txt variant="label">UP NEXT</Txt>
+                  <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: fonts.semibold, fontSize: 18, color: c.text }}>
+                    {next.name}
+                  </Text>
+                  <Text style={{ fontFamily: fonts.display, fontSize: 28, color: accent, letterSpacing: 0.8 }}>
+                    {next.set}
+                    {next.target ? ` · ${next.target}` : ''}
+                  </Text>
+                </Animated.View>
+              ) : null}
+            </View>
 
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <BigBtn label="−15S" onPress={() => adjustRest(-15)} />
-          <BigBtn label="+15S" onPress={() => adjustRest(15)} />
-          <Press
-            tapHaptic
-            onPress={() => {
-              skipRest();
-              onClose();
-            }}
-            style={{ flex: 1.4, height: 58, borderRadius: 14, backgroundColor: accent, alignItems: 'center', justifyContent: 'center' }}
-          >
-            <Text style={{ fontFamily: fonts.display, fontSize: 22, letterSpacing: 1.4, color: isDark ? '#0A0A0B' : '#FFFFFF', marginTop: 2 }}>SKIP REST</Text>
-          </Press>
-        </View>
-      </View>
-    </Animated.View>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <BigBtn label="−15S" onPress={() => adjustRest(-15)} />
+              <BigBtn label="+15S" onPress={() => adjustRest(15)} />
+              <Press
+                tapHaptic
+                onPress={() => {
+                  skipRest();
+                  onClose();
+                }}
+                style={{ flex: 1.4, height: 58, borderRadius: 14, backgroundColor: accent, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Text style={{ fontFamily: fonts.display, fontSize: 22, letterSpacing: 1.4, color: isDark ? '#0A0A0B' : '#FFFFFF', marginTop: 2 }}>SKIP REST</Text>
+              </Press>
+            </View>
+          </View>
+        </Animated.View>
+      </Animated.View>
+    </GestureDetector>
   );
 }
 

@@ -4,7 +4,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SheetHeader, Stat } from '@/components/kit';
-import { MonthGrid, MonthHeader, shiftMonth, useCellSize } from '@/components/MonthCalendar';
+import { MonthGrid, MonthHeader, shiftMonth } from '@/components/MonthCalendar';
 import { Card, Chip, Txt } from '@/components/ui';
 import { YearHeatmap } from '@/components/YearHeatmap';
 import { todayKey } from '@/lib/date';
@@ -25,7 +25,6 @@ export default function HabitScreen() {
   const metrics = useData((s) => s.metrics);
   const today = todayKey();
   const [month, setMonth] = useState(today.slice(0, 7));
-  const size = useCellSize(40);
 
   const history = useStartedWorkouts();
   const sorted = useMemo(() => metricsSorted(metrics), [metrics]);
@@ -57,16 +56,14 @@ export default function HabitScreen() {
           <View style={{ height: 14 }} />
           <MonthGrid
             month={month}
-            size={size}
             renderDay={(k) => {
               const on = set.has(k);
               const isToday = k === today;
               return (
                 <View
                   style={{
-                    width: size,
-                    height: size,
-                    borderRadius: size / 2,
+                    flex: 1,
+                    borderRadius: 999,
                     alignItems: 'center',
                     justifyContent: 'center',
                     backgroundColor: on ? accent : 'transparent',

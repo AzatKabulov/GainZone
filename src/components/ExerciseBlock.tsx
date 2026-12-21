@@ -13,7 +13,8 @@ import { earlierNotes, notesOf } from '@/lib/notes';
 import { setPickHandler } from '@/lib/pick';
 import { exerciseSessions, finishedWorkouts, fmtKg, fmtReps, previousForSets, progressionHint } from '@/lib/stats';
 import type { SupersetInfo } from '@/lib/superset';
-import { addSet, addWarmups, moveExercise, removeExercise, removeSet, replaceExercise, setSplit, setSuperset, toggleSet, updateSet } from '@/lib/workout';
+import { swapSuggestions } from '@/lib/swaps';
+import { addSet, addWarmups, removeExercise, removeSet, replaceExercise, setSplit, setSuperset, toggleSet, updateSet } from '@/lib/workout';
 import { useData, type SetEntry, type WorkoutExercise } from '@/store/data';
 import { useFx } from '@/store/fx';
 import { alpha, fonts, useTheme } from '@/theme';
@@ -40,6 +41,7 @@ export const ExerciseBlock = memo(function ExerciseBlock({
   count,
   onNote,
   onRest,
+  onReorder,
   superset = null,
   canLinkNext = false,
   onPlates,
@@ -52,6 +54,8 @@ export const ExerciseBlock = memo(function ExerciseBlock({
   count: number;
   onNote: (weId: string) => void;
   onRest: (weId: string) => void;
+  /** press and hold the header (or the menu item) */
+  onReorder: () => void;
   /** superset look (colour bar + label), null when not in one */
   superset?: SupersetInfo | null;
   /** the exercise below can be joined into a superset with this one */
@@ -64,6 +68,8 @@ export const ExerciseBlock = memo(function ExerciseBlock({
   const workouts = useData((s) => s.workouts);
   const sessions = useMemo(() => exerciseSessions(finishedWorkouts(workouts), we.exercise_id, workoutId), [workouts, we.exercise_id, workoutId]);
   const prevs = useMemo(() => previousForSets(sessions[0] ?? null, we.sets), [sessions, we.sets]);
+  // no history for this exercise yet: no PREVIOUS column, the fields use the width instead
+  const showPrev = prevs.some(Boolean);
   const routine = useData((s) => (templateId ? s.templates[templateId] : undefined));
   const earlier = useMemo(() => earlierNotes(sessions, we.exercise_id, routine), [sessions, we.exercise_id, routine]);
   const notes = notesOf(we, startedAt);
@@ -80,7 +86,7 @@ export const ExerciseBlock = memo(function ExerciseBlock({
       {
         label: 'Replace exercise',
         onPress: () => {
-          setPickHandler((ids) => replaceExercise(we.id, ids[0]), { multi: false, title: 'REPLACE' });
+          setPickHandler((ids) => replaceExercise(we.id, ids[0]), { multi: false, title: 'REPLACE', suggest: swapSuggestions(we.replaced_from ?? we.exercise_id, templateId, we.exercise_id) });
           router.push('/pick');
         },
       },
@@ -99,10 +105,15 @@ export const ExerciseBlock = memo(function ExerciseBlock({
         : []),
       ...(canLinkNext ? [{ label: 'Superset with next exercise', onPress: () => setSuperset(we.id, true) }] : []),
       ...(superset ? [{ label: 'Remove from superset', onPress: () => setSuperset(we.id, false) }] : []),
-      ...(index > 0 ? [{ label: 'Move up', onPress: () => moveExercise(we.id, -1) }] : []),
-      ...(index < count - 1 ? [{ label: 'Move down', onPress: () => moveExercise(we.id, 1) }] : []),
+      ...(count > 1 ? [{ label: 'Reorder exercises', onPress: onReorder }] : []),
       { label: 'Remove exercise', destructive: true, onPress: () => removeExercise(we.id) },
     ]);
+
+  const longPress = () => {
+    if (count < 2) return;
+    haptic.medium();
+    onReorder();
+  };
 
   // progression hint: target = the routine's planned reps (first working set), else 10
   const planned = routine?.exercises.find((e) => e.exercise_id === we.exercise_id)?.sets.find((x) => x.type !== 'warmup')?.reps;
@@ -125,10 +136,10 @@ export const ExerciseBlock = memo(function ExerciseBlock({
       ) : null}
       {/* header */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16 }}>
-        <Press scaleTo={0.94} onPress={() => router.push(`/exercise/${ex.id}`)}>
+        <Press scaleTo={0.94} onPress={() => router.push(`/exercise/${ex.id}`)} onLongPress={longPress} delayLongPress={350}>
           <ExerciseThumb ex={ex} size={46} />
         </Press>
-        <Press style={{ flex: 1 }} scaleTo={0.98} onPress={() => router.push(`/exercise/${ex.id}`)}>
+        <Press style={{ flex: 1 }} scaleTo={0.98} onPress={() => router.push(`/exercise/${ex.id}`)} onLongPress={longPress} delayLongPress={350} accessibilityHint="Press and hold to reorder">
           <Text numberOfLines={2} style={{ fontFamily: fonts.semibold, fontSize: 18, lineHeight: 23, color: accent }}>
             {exName(ex)}
           </Text>
@@ -177,26 +188,23 @@ export const ExerciseBlock = memo(function ExerciseBlock({
         <Head w={W.set} center>
           SET
         </Head>
-        <Head flex>PREVIOUS</Head>
+        {showPrev ? <Head flex>PREVIOUS</Head> : null}
         {!single ? (
-          <View style={{ width: split ? W.kgSplit : W.kg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-            {ex.type === 'weight_reps' ? <Ionicons name="barbell" size={12} color={c.textDim} /> : null}
-            <Txt variant="label" style={{ fontSize: 10, letterSpacing: 1.2 }}>
-              {cols[0]}
-            </Txt>
-          </View>
+          <Head w={showPrev ? (split ? W.kgSplit : W.kg) : undefined} flex={!showPrev} center>
+            {cols[0]}
+          </Head>
         ) : null}
         {split ? (
           <>
-            <Head w={W.side} center>
+            <Head w={showPrev ? W.side : undefined} flex={!showPrev} center>
               L
             </Head>
-            <Head w={W.side} center>
+            <Head w={showPrev ? W.side : undefined} flex={!showPrev} center>
               R
             </Head>
           </>
         ) : (
-          <Head w={W.reps} center>
+          <Head w={showPrev ? W.reps : undefined} flex={!showPrev} center>
             {cols[1]}
           </Head>
         )}
@@ -210,7 +218,7 @@ export const ExerciseBlock = memo(function ExerciseBlock({
         return (
           <Animated.View key={s.id} entering={FadeIn.duration(180)} exiting={FadeOut.duration(120)} layout={MOVE}>
             <SwipeDelete padY={5} radius={14} onDelete={() => removeSet(we.id, s.id)}>
-              <SetRow weId={we.id} s={s} label={label} prev={prevs[i]} ex={ex} split={split} />
+              <SetRow weId={we.id} s={s} label={label} prev={prevs[i]} ex={ex} split={split} showPrev={showPrev} />
             </SwipeDelete>
           </Animated.View>
         );
@@ -252,13 +260,13 @@ function prevText(p: SetEntry | null, ex: ExerciseDef): string {
   if (!p) return '—';
   if (ex.type === 'time') return `${p.time ?? 0}s`;
   if (ex.type === 'cardio') return `${p.time ?? 0}min · ${fmtKg(p.dist ?? 0)}km`;
-  if (ex.type === 'bw_reps') return p.weight ? `+${fmtKg(p.weight)}kg x ${fmtReps(p)}` : `${fmtReps(p)} reps`;
-  if (ex.type === 'assisted') return `-${fmtKg(p.weight)}kg x ${fmtReps(p)}`;
+  if (ex.type === 'bw_reps') return p.weight ? `+${fmtKg(p.weight)} × ${fmtReps(p)}` : `${fmtReps(p)} reps`;
+  if (ex.type === 'assisted') return `−${fmtKg(p.weight)} × ${fmtReps(p)}`;
   if (p.weight === null || p.weight === undefined) return `${fmtReps(p)} reps`;
-  return `${fmtKg(p.weight)}kg x ${fmtReps(p)}`;
+  return `${fmtKg(p.weight)} × ${fmtReps(p)}`;
 }
 
-const SetRow = memo(function SetRow({ weId, s, label, prev, ex, split }: { weId: string; s: SetEntry; label: string; prev: SetEntry | null; ex: ExerciseDef; split: boolean }) {
+const SetRow = memo(function SetRow({ weId, s, label, prev, ex, split, showPrev }: { weId: string; s: SetEntry; label: string; prev: SetEntry | null; ex: ExerciseDef; split: boolean; showPrev: boolean }) {
   const { c, accent } = useTheme();
   const single = ex.type === 'time';
   const isPR = !!s.pr?.length && s.done;
@@ -290,19 +298,21 @@ const SetRow = memo(function SetRow({ weId, s, label, prev, ex, split }: { weId:
       >
         {isPR ? <Ionicons name="trophy" size={17} color="#F5C542" /> : <Text style={{ fontFamily: fonts.semibold, fontSize: 17, color: typeColor }}>{label}</Text>}
       </Press>
-      <Press style={{ flex: 1, height: 40, justifyContent: 'center' }} onPress={usePrev} scaleTo={0.97}>
-        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: fonts.body, fontSize: 15.5, color: c.textFaint }}>
-          {prevText(prev, ex)}
-        </Text>
-      </Press>
-      {!single ? <NumField value={s[field1] as number | null} auto={!!s.auto} done={s.done} decimal width={split ? W.kgSplit : W.kg} onChange={(v) => updateSet(weId, s.id, { [field1]: v })} /> : null}
+      {showPrev ? (
+        <Press style={{ flex: 1, height: 40, justifyContent: 'center' }} onPress={usePrev} scaleTo={0.97}>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: fonts.body, fontSize: 15.5, color: c.textFaint }}>
+            {prevText(prev, ex)}
+          </Text>
+        </Press>
+      ) : null}
+      {!single ? <NumField value={s[field1] as number | null} auto={!!s.auto} done={s.done} decimal width={showPrev ? (split ? W.kgSplit : W.kg) : undefined} onChange={(v) => updateSet(weId, s.id, { [field1]: v })} /> : null}
       {split ? (
         <>
-          <NumField value={s.reps} auto={!!s.auto} done={s.done} width={W.side} onChange={(v) => updateSet(weId, s.id, { reps: v })} />
-          <NumField value={s.reps_r ?? null} auto={!!s.auto} done={s.done} width={W.side} onChange={(v) => updateSet(weId, s.id, { reps_r: v })} />
+          <NumField value={s.reps} auto={!!s.auto} done={s.done} width={showPrev ? W.side : undefined} onChange={(v) => updateSet(weId, s.id, { reps: v })} />
+          <NumField value={s.reps_r ?? null} auto={!!s.auto} done={s.done} width={showPrev ? W.side : undefined} onChange={(v) => updateSet(weId, s.id, { reps_r: v })} />
         </>
       ) : (
-        <NumField value={s[field2] as number | null} auto={!!s.auto} done={s.done} decimal={ex.type === 'cardio'} width={W.reps} onChange={(v) => updateSet(weId, s.id, { [field2]: v })} />
+        <NumField value={s[field2] as number | null} auto={!!s.auto} done={s.done} decimal={ex.type === 'cardio'} width={showPrev ? W.reps : undefined} onChange={(v) => updateSet(weId, s.id, { [field2]: v })} />
       )}
       <SetCheck done={s.done} onPress={() => toggleSet(weId, s.id)} />
     </View>
@@ -331,7 +341,7 @@ function SetCheck({ done, onPress }: { done: boolean; onPress: () => void }) {
   );
 }
 
-function NumField({ value, onChange, auto, done, decimal, width }: { value: number | null; onChange: (v: number | null) => void; auto: boolean; done: boolean; decimal?: boolean; width: number }) {
+function NumField({ value, onChange, auto, done, decimal, width }: { value: number | null; onChange: (v: number | null) => void; auto: boolean; done: boolean; decimal?: boolean; /** none = share the free space */ width?: number }) {
   const { c, accent, isDark } = useTheme();
   const [text, setText] = useState(value === null || value === undefined ? '' : fmtKg(value));
   const focused = useRef(false);
@@ -363,6 +373,8 @@ function NumField({ value, onChange, auto, done, decimal, width }: { value: numb
       placeholderTextColor={c.textFaint}
       style={{
         width,
+        flex: width === undefined ? 1 : undefined,
+        minWidth: 0,
         height: 40,
         borderRadius: 14,
         borderWidth: done ? 0 : 1,

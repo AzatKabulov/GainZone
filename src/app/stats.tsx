@@ -4,6 +4,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BarChart, Delta, LineChart } from '@/components/charts';
+import { YearSummary } from '@/components/YearCalendar';
 import { SheetHeader, Stat } from '@/components/kit';
 import { Card, Chip, Empty, Press, ProgressBar, Section, Txt } from '@/components/ui';
 import { GROUPS } from '@/data/muscles';
@@ -144,6 +145,8 @@ export default function StatsScreen() {
                 </Card>
               </>
             ) : null}
+
+            <YearSummary list={list} year={Number(new Date().getFullYear())} />
 
             {weights.length > 1 ? (
               <>

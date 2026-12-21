@@ -4,18 +4,19 @@ import { File, Paths } from 'expo-file-system';
 import { router } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { useState, type ReactNode } from 'react';
-import { Alert, Platform, ScrollView, Text, View } from 'react-native';
+import { Platform, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { fmtRest, REST_PRESETS } from '@/components/ExerciseBlock';
 import { BUILD } from '@/lib/build';
 import { FxHost } from '@/components/FxHost';
+import { MenuHost } from '@/components/MenuHost';
 import { FieldLabel, SheetHeader } from '@/components/kit';
 import { Button, Card, Chip, Input, Press, Section, Toggle, Txt, type IconName } from '@/components/ui';
 import { fmtClock, isoToKey, relativeLabel, todayKey } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
 import { addDemoData, hasDemoData, removeDemoData } from '@/lib/demo';
-import { openMenu } from '@/lib/menu';
+import { confirm, openMenu } from '@/lib/menu';
 import { saveProfile, useProfile } from '@/lib/profile';
 import { ensureNotificationPermission } from '@/lib/rest';
 import { useAuth } from '@/store/auth';
@@ -92,16 +93,13 @@ export default function SettingsScreen() {
       haptic.warning();
       await signOut();
     };
-    if (Platform.OS === 'web') return void run();
-    Alert.alert(
+    confirm(
       session ? 'Sign out?' : 'Leave offline mode?',
       session
         ? 'Your data is backed up to your account. Anything not synced yet stays on this phone until you sign back in.'
         : 'You will go back to the sign-in screen. Data stored on this device stays here.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: session ? 'Sign out' : 'Continue', style: 'destructive', onPress: () => void run() },
-      ],
+      session ? 'Sign out' : 'Continue',
+      () => void run(),
     );
   };
 
@@ -309,6 +307,7 @@ export default function SettingsScreen() {
           GAINZONE v{Constants.expoConfig?.version ?? '1.0.0'} · BUILD {BUILD}
         </Txt>
       </ScrollView>
+      <MenuHost />
       <FxHost inSheet />
     </View>
   );

@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DurationSheet } from '@/components/DurationSheet';
 import { FxHost } from '@/components/FxHost';
+import { MenuHost } from '@/components/MenuHost';
 import { FieldLabel, SheetHeader, Stat } from '@/components/kit';
 import { NOTE_ICON } from '@/components/Notes';
 import { Button, Card, Empty, Input, Press, Section, Txt } from '@/components/ui';
@@ -80,7 +81,7 @@ export default function SessionScreen() {
     haptic.success();
   };
 
-  const repeat = () => startOrAsk(() => startWorkoutFrom(w.name, templateFromExercises(w.exercises)), { replace: true });
+  const repeat = () => startOrAsk(() => startWorkoutFrom(w.name, templateFromExercises(w.exercises)));
 
   const saveAsRoutine = () => {
     const t = useData.getState().create('templates', { name: w.name, exercises: templateFromExercises(w.exercises), sort_order: Date.now() });
@@ -226,6 +227,7 @@ export default function SessionScreen() {
         }}
         onClose={() => setDurOpen(false)}
       />
+      <MenuHost />
       <FxHost inSheet />
     </View>
   );

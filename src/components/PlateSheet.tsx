@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { Modal, Text, TextInput, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import { Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { fmtKg } from '@/lib/stats';
 import { fonts, useTheme } from '@/theme';
-import { Backdrop, SHEET_IN } from './Backdrop';
+import { Backdrop, SheetGrab, SheetModal, SheetPanel, useSheetDrag } from './Backdrop';
 import { Chip, Txt } from './ui';
 
 const PLATES = [25, 20, 15, 10, 5, 2.5, 1.25];
@@ -28,15 +27,16 @@ export function platesFor(target: number, bar: number): { plates: number[]; rest
 /** Bottom sheet: which plates to load on each side of the bar. */
 export function PlateSheet({ kg, onClose }: { kg: number | null; onClose: () => void }) {
   return (
-    <Modal visible={kg !== null} transparent animationType="none" onRequestClose={onClose}>
+    <SheetModal visible={kg !== null} onClose={onClose}>
       {kg !== null ? <Body initial={kg} onClose={onClose} /> : null}
-    </Modal>
+    </SheetModal>
   );
 }
 
 function Body({ initial, onClose }: { initial: number; onClose: () => void }) {
   const { c, accent, isDark } = useTheme();
   const insets = useSafeAreaInsets();
+  const drag = useSheetDrag(onClose);
   const [text, setText] = useState(initial ? fmtKg(initial) : '');
   const [bar, setBar] = useState(20);
   const target = Number(text.replace(',', '.')) || 0;
@@ -44,12 +44,14 @@ function Body({ initial, onClose }: { initial: number; onClose: () => void }) {
 
   return (
     <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-      <Backdrop onPress={onClose} />
-      <Animated.View entering={SHEET_IN} style={{ backgroundColor: c.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, borderColor: c.border, paddingHorizontal: 20, paddingTop: 12, paddingBottom: insets.bottom + 20 }}>
-        <View style={{ alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: c.borderStrong, marginBottom: 14 }} />
-        <Txt variant="label" color={accent}>
-          PLATE CALCULATOR
-        </Txt>
+      <Backdrop onPress={drag.close} drag={drag} />
+      <SheetPanel drag={drag} style={{ backgroundColor: c.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, borderColor: c.border, paddingHorizontal: 20, paddingTop: 12, paddingBottom: insets.bottom + 20 }}>
+        <SheetGrab drag={drag} style={{ marginHorizontal: -20, marginTop: -12, paddingHorizontal: 20, paddingTop: 12 }}>
+          <View style={{ alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: c.borderStrong, marginBottom: 14 }} />
+          <Txt variant="label" color={accent}>
+            PLATE CALCULATOR
+          </Txt>
+        </SheetGrab>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginTop: 6 }}>
           <TextInput
             value={text}
@@ -102,7 +104,7 @@ function Body({ initial, onClose }: { initial: number; onClose: () => void }) {
             {fmtKg(rest)} kg can&apos;t be made with standard plates.
           </Txt>
         ) : null}
-      </Animated.View>
+      </SheetPanel>
     </View>
   );
 }
