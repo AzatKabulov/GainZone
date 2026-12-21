@@ -16,6 +16,7 @@ export function customToDef(c: CustomExercise): ExerciseDef {
     m: c.muscles,
     rest: c.rest,
     custom: true,
+    photo: c.photo,
   };
 }
 
@@ -65,9 +66,9 @@ export function useExName() {
   return exName;
 }
 
-/** Small picture for lists: a still of the animation (null for exercises without one). */
-export function exImage(id: string): number | null {
-  return EXERCISE_THUMBS[id] ?? null;
+/** Small picture for lists: your own picture or a still of the animation (null for exercises without either). */
+export function exImage(ex: ExerciseDef): number | { uri: string } | null {
+  return ex.photo ? { uri: ex.photo } : (EXERCISE_THUMBS[ex.id] ?? null);
 }
 
 export const LOG_COLS: Record<ExerciseDef['type'], [string, string]> = {

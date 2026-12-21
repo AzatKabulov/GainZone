@@ -8,7 +8,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { EquipIcon } from '@/components/EquipIcon';
 import { HelperSheet } from '@/components/HelperSheet';
+import { FxHost } from '@/components/FxHost';
 import { FieldLabel, SheetHeader } from '@/components/kit';
+import { PhotoField } from '@/components/PhotoField';
 import { PickCell, PickGrid, PickTile } from '@/components/PickGrid';
 import { Button, EdgeFade, Input, Press, Txt } from '@/components/ui';
 import { EQUIP_NAME, type Equip, type LogType } from '@/data/exerciseTypes';
@@ -46,6 +48,7 @@ export default function NewExercise() {
   const scrollRef = useRef<ScrollViewInstance>(null);
 
   const [name, setName] = useState(params.name ?? '');
+  const [photo, setPhoto] = useState<string | null>(null);
   const [groupId, setGroupId] = useState<GroupId | null>(null);
   const [parts, setParts] = useState<MuscleId[]>([]);
   const [helperPick, setHelperPick] = useState<MuscleId[]>([]);
@@ -93,6 +96,7 @@ export default function NewExercise() {
       muscles,
       rest: main.length > 1 ? 150 : 90,
       notes: '',
+      photo,
     });
     haptic.success();
     useFx.getState().info('EXERCISE CREATED', row.name);
@@ -112,6 +116,9 @@ export default function NewExercise() {
         >
           <FieldLabel>NAME</FieldLabel>
           <Input ref={nameRef} value={name} onChangeText={setName} placeholder="Hammer Strength Row" autoFocus={!params.name} returnKeyType="done" />
+          <View style={{ marginTop: 12 }}>
+            <PhotoField value={photo} onChange={setPhoto} />
+          </View>
 
           <FieldLabel style={{ marginTop: 24 }}>MUSCLE GROUP</FieldLabel>
           <PickGrid
@@ -205,6 +212,7 @@ export default function NewExercise() {
         }}
         onClose={() => setHelpersOpen(false)}
       />
+      <FxHost inSheet />
     </View>
   );
 }
