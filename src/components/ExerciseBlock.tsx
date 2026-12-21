@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Text, TextInput, View } from 'react-native';
+import { memo, useEffect, useMemo, useRef } from 'react';
+import { Platform, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 
 import type { ExerciseDef } from '@/data/exerciseTypes';
@@ -20,6 +20,7 @@ import { useFx } from '@/store/fx';
 import { alpha, fonts, useTheme } from '@/theme';
 import { fmtRestLong } from './RestSheet';
 import { NOTE_ICON, NoteLines } from './Notes';
+import { NumberField } from './NumberField';
 import { SwipeDelete } from './SwipeDelete';
 import { ExerciseThumb, mix } from './kit';
 import { Press, Txt } from './ui';
@@ -342,50 +343,16 @@ function SetCheck({ done, onPress }: { done: boolean; onPress: () => void }) {
 }
 
 function NumField({ value, onChange, auto, done, decimal, width }: { value: number | null; onChange: (v: number | null) => void; auto: boolean; done: boolean; decimal?: boolean; /** none = share the free space */ width?: number }) {
-  const { c, accent, isDark } = useTheme();
-  const [text, setText] = useState(value === null || value === undefined ? '' : fmtKg(value));
-  const focused = useRef(false);
-  useEffect(() => {
-    if (!focused.current) setText(value === null || value === undefined ? '' : fmtKg(value));
-  }, [value]);
+  const { c } = useTheme();
   return (
-    <TextInput
-      value={text}
-      onChangeText={(t) => {
-        const clean = t.replace(',', '.').replace(/[^0-9.]/g, '');
-        setText(clean);
-        const n = clean === '' ? null : Number(clean);
-        if (clean === '' || Number.isFinite(n)) onChange(n);
-      }}
-      onFocus={() => {
-        focused.current = true;
-      }}
-      onBlur={() => {
-        focused.current = false;
-        setText(value === null || value === undefined ? '' : fmtKg(value));
-      }}
-      selectTextOnFocus
-      keyboardType={decimal ? 'decimal-pad' : 'number-pad'}
-      keyboardAppearance={isDark ? 'dark' : 'light'}
-      inputAccessoryViewID={Platform.OS === 'ios' ? KB_ACCESSORY : undefined}
-      selectionColor={accent}
+    <NumberField
+      value={value}
+      onChange={onChange}
+      decimal={!!decimal}
       placeholder="—"
-      placeholderTextColor={c.textFaint}
-      style={{
-        width,
-        flex: width === undefined ? 1 : undefined,
-        minWidth: 0,
-        height: 40,
-        borderRadius: 14,
-        borderWidth: done ? 0 : 1,
-        borderColor: c.borderStrong,
-        backgroundColor: 'transparent',
-        textAlign: 'center',
-        fontFamily: done ? fonts.semibold : fonts.medium,
-        fontSize: 17,
-        color: auto && !done ? c.textDim : c.text,
-        paddingVertical: 0,
-      }}
+      accessoryID={Platform.OS === 'ios' ? KB_ACCESSORY : undefined}
+      box={{ width, flex: width === undefined ? 1 : undefined, minWidth: 0, height: 40, borderRadius: 14, borderWidth: done ? 0 : 1, borderColor: c.borderStrong }}
+      text={{ fontFamily: done ? fonts.semibold : fonts.medium, fontSize: 17, color: auto && !done ? c.textDim : c.text }}
     />
   );
 }
