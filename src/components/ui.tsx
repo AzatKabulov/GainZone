@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, type ComponentProps, type ReactNode, type Ref } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -10,6 +10,7 @@ import {
   View,
   type PressableProps,
   type StyleProp,
+  type TextInputInstance,
   type TextInputProps,
   type TextProps,
   type TextStyle,
@@ -351,7 +352,7 @@ export function Section({
 
 /* ───────────────────────────── Input ───────────────────────────── */
 
-export function Input({ style, ...rest }: TextInputProps) {
+export function Input({ style, ...rest }: TextInputProps & { ref?: Ref<TextInputInstance> }) {
   const { c, accent, isDark } = useTheme();
   return (
     <TextInput
