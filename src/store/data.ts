@@ -153,7 +153,7 @@ export interface CustomExercise extends Base {
   muscles: Partial<Record<MuscleId, number>>;
   rest: number;
   notes: string;
-  /** your own picture, a small square as a data URI (missing on exercises made before build 27) */
+  /** your own picture, a small square as a data URI (missing on exercises made before build 28) */
   photo?: string | null;
 }
 
