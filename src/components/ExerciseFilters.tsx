@@ -216,7 +216,7 @@ function Tile({ f, width, active, count, onPress }: { f: MuscleFilter; width: nu
         borderColor: active ? accent : c.border,
       }}
     >
-      <View style={{ width: 64, height: 64, borderRadius: 32, overflow: 'hidden', backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: 64, height: 64, borderRadius: 32, overflow: 'hidden', backgroundColor: f.icon || !img ? c.bg : '#09090A', alignItems: 'center', justifyContent: 'center' }}>
         {f.icon || !img ? <Ionicons name={f.icon ?? 'body-outline'} size={28} color={active ? accent : c.textDim} /> : <Image source={img} style={{ width: 64, height: 64 }} contentFit="cover" />}
       </View>
       <Text numberOfLines={1} style={{ marginTop: 8, fontFamily: fonts.semibold, fontSize: 13, color: active ? c.text : c.textDim }}>
