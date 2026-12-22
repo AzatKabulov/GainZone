@@ -31,6 +31,8 @@ export const fmtRest = (s: number) => (s === 0 ? 'OFF' : `${Math.floor(s / 60)}:
 
 const SET_LABEL: Record<SetEntry['type'], string> = { normal: '', warmup: 'W', drop: 'D', failure: 'F' };
 const W = { set: 40, kg: 70, reps: 62, kgSplit: 62, side: 50, check: 40, gap: 8 };
+/** Paddings of a set row, the corners of its boxes, and how far the highlight of a done set reaches past them. */
+const ROW = { padX: 16, padY: 5, radius: 14, grow: 3 };
 
 /** One exercise in the live workout — laid out like Hevy, styled like the *ZONE apps. */
 export const ExerciseBlock = memo(function ExerciseBlock({
@@ -218,7 +220,7 @@ export const ExerciseBlock = memo(function ExerciseBlock({
         const label = s.type === 'normal' ? String(++workIdx) : SET_LABEL[s.type];
         return (
           <Animated.View key={s.id} entering={FadeIn.duration(180)} exiting={FadeOut.duration(120)} layout={MOVE}>
-            <SwipeDelete padY={5} radius={14} onDelete={() => removeSet(we.id, s.id)}>
+            <SwipeDelete padX={ROW.padX} padY={ROW.padY} radius={ROW.radius} grow={s.done ? ROW.grow : 0} onDelete={() => removeSet(we.id, s.id)}>
               <SetRow weId={we.id} s={s} label={label} prev={prevs[i]} ex={ex} split={split} showPrev={showPrev} />
             </SwipeDelete>
           </Animated.View>
@@ -291,7 +293,12 @@ const SetRow = memo(function SetRow({ weId, s, label, prev, ex, split, showPrev 
   };
 
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 5, gap: W.gap, backgroundColor: s.done ? mix(c.bg, accent, 0.12) : c.bg }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: ROW.padX, paddingVertical: ROW.padY, gap: W.gap, backgroundColor: c.bg }}>
+      {s.done ? (
+        <View
+          style={{ position: 'absolute', left: ROW.padX - ROW.grow, right: ROW.padX - ROW.grow, top: ROW.padY - ROW.grow, bottom: ROW.padY - ROW.grow, borderRadius: ROW.radius + ROW.grow, backgroundColor: mix(c.bg, accent, 0.12), pointerEvents: 'none' }}
+        />
+      ) : null}
       <Press
         onPress={setMenu}
         scaleTo={0.9}
