@@ -8,6 +8,7 @@ import { LineChart } from '@/components/charts';
 import { ExerciseDemo } from '@/components/ExerciseDemo';
 import { FxHost } from '@/components/FxHost';
 import { MenuHost } from '@/components/MenuHost';
+import { PhotoField } from '@/components/PhotoField';
 import { SheetHeader, Stat } from '@/components/kit';
 import { Button, Card, Chip, ProgressBar, Section, Txt } from '@/components/ui';
 import { muscleBreakdown } from '@/data/exercises';
@@ -63,6 +64,7 @@ export default function ExerciseScreen() {
       <SheetHeader kicker={`${GROUP_NAME[ex.group].toUpperCase()} · ${EQUIP_NAME[ex.equip].toUpperCase()}`} title={exName(ex).toUpperCase()} onClose={() => goBack()} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 30 }}>
         <ExerciseDemo id={ex.id} />
+        {ex.custom ? <PhotoField large value={ex.photo ?? null} onChange={(photo) => useData.getState().patch('exercises', ex.id, { photo })} /> : null}
         <Section label="MUSCLES" count={breakdown.length} style={{ marginTop: 20, marginBottom: 12 }} />
         <Card style={{ gap: 12 }}>
           {breakdown.map((m, i) => (

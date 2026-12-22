@@ -53,6 +53,14 @@
       ],
       "expo-notifications",
       "expo-image",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "GainZone uses the photo you choose as the picture of your exercise.",
+          "cameraPermission": "GainZone uses the camera to take a picture of your exercise.",
+          "microphonePermission": false
+        }
+      ],
       "expo-sharing",
       "expo-font"
     ],

@@ -19,7 +19,7 @@
 | **PRs** | Best estimated 1RM (Epley), heaviest weight and most reps are detected the moment you tick a set. |
 | **Finish** | Unticked sets with numbers can be ticked for you instead of dropped. Summary with time, volume, sets, reps, PRs, change vs. last time, muscles worked; rate how you felt, energy, note, bodyweight, update the routine. |
 | **History** | Full log grouped by month (TRAIN → RECENT → ALL). Any finished workout can be **edited afterwards** (fix numbers, add / delete sets), repeated, saved as a routine or deleted (with undo). |
-| **Library** | 174 exercises with animations and round thumbnails, search (also in Russian gym slang), **All Equipment / All Muscles** filter sheets, recently used on top and your last top set next to each exercise. Exercise page: animation, % share per muscle, records, progress chart, sessions; **add to the live workout** from there. Custom exercises too. |
+| **Library** | 174 exercises with animations and round thumbnails, search (also in Russian gym slang), **All Equipment / All Muscles** filter sheets, recently used on top and your last top set next to each exercise. Exercise page: animation, % share per muscle, records, progress chart, sessions; **add to the live workout** from there. Custom exercises too, with **your own picture** (from Photos or the camera). |
 | **You** | Profile, goal, workouts-per-week target, bodyweight log, recent records, strongest lifts with the change over the last 30 days, next goals, lifetime stats, full statistics, JSON backup, theme and accent. The build number is at the bottom (to check which update your phone runs). |
 
 Menus and questions are drawn by the app itself, and every bottom sheet closes by dragging it down.
@@ -37,7 +37,7 @@ GainZone shares the *ZONE Supabase project with GrindZone (one account for both 
 
 `gain_profile`, `gain_exercises` (custom), `gain_templates` (routines, exercises as jsonb), `gain_workouts` (sessions, exercises + sets as jsonb), `gain_metrics` (bodyweight etc.), `gain_history` (audit trail).
 
-Schema, RLS and triggers: [`supabase/migrations/20261126150000_gainzone_core_schema.sql`](supabase/migrations/20261126150000_gainzone_core_schema.sql) — run it once in the Supabase SQL editor (it is idempotent). Until it is applied the app keeps everything on the phone and uploads it automatically afterwards.
+Schema, RLS and triggers: [`supabase/migrations/20261126150000_gainzone_core_schema.sql`](supabase/migrations/20261126150000_gainzone_core_schema.sql) — run it once in the Supabase SQL editor (it is idempotent). Then run the later files in `supabase/migrations/` in order. Until it is applied the app keeps everything on the phone and uploads it automatically afterwards.
 
 ## Open it on your iPhone
 

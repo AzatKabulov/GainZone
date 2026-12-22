@@ -131,10 +131,10 @@ export function HeatLegend({ compact }: { compact?: boolean }) {
   );
 }
 
-/** Round exercise thumbnail: still of the exercise animation (others get an icon). */
+/** Round exercise thumbnail: your own picture or a still of the animation (others get an icon). */
 export function ExerciseThumb({ ex, size = 48 }: { ex: ExerciseDef; size?: number }) {
   const { c } = useTheme();
-  const img = exImage(ex.id);
+  const img = exImage(ex);
   return (
     <View
       style={{

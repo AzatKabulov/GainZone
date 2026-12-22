@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DurationSheet } from '@/components/DurationSheet';
@@ -9,13 +9,14 @@ import { FxHost } from '@/components/FxHost';
 import { MenuHost } from '@/components/MenuHost';
 import { FieldLabel, SheetHeader, Stat } from '@/components/kit';
 import { NOTE_ICON } from '@/components/Notes';
+import { NumberField } from '@/components/NumberField';
 import { Button, Card, Empty, Input, Press, Section, Txt } from '@/components/ui';
 import { dateKey, relativeLabel } from '@/lib/date';
 import { getExercise, useExName } from '@/lib/exercise';
 import { haptic } from '@/lib/haptics';
 import { confirm } from '@/lib/menu';
 import { notesOf } from '@/lib/notes';
-import { FEELINGS, fmtDur, fmtKg, fmtSetValue, fmtVolume, workoutTotals } from '@/lib/stats';
+import { FEELINGS, fmtDur, fmtSetValue, fmtVolume, workoutTotals } from '@/lib/stats';
 import { blankLoggedExercise, setSavedDuration, startOrAsk, startWorkoutFrom, templateFromExercises } from '@/lib/workout';
 import { setPickHandler } from '@/lib/pick';
 import { shareWorkout } from '@/lib/share';
@@ -111,7 +112,7 @@ export default function SessionScreen() {
           </Press>
         }
       />
-      <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 30 }}>
+      <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 30 }}>
         {editing ? (
           <View style={{ marginBottom: 16 }}>
             <FieldLabel>NAME</FieldLabel>
@@ -297,24 +298,6 @@ function EditExercise({ we, onChange, onRemove }: { we: WorkoutExercise; onChang
 }
 
 function EditNum({ value, onChange }: { value: number | null; onChange: (v: number | null) => void }) {
-  const { c, accent, isDark } = useTheme();
-  const [text, setText] = useState(value === null ? '' : fmtKg(value));
-  return (
-    <TextInput
-      value={text}
-      onChangeText={(t) => {
-        const clean = t.replace(',', '.').replace(/[^0-9.]/g, '');
-        setText(clean);
-        const v = clean === '' ? null : Number(clean);
-        if (clean === '' || Number.isFinite(v)) onChange(v);
-      }}
-      keyboardType="decimal-pad"
-      keyboardAppearance={isDark ? 'dark' : 'light'}
-      selectionColor={accent}
-      selectTextOnFocus
-      placeholder="—"
-      placeholderTextColor={c.textFaint}
-      style={{ flex: 1, width: 0, minWidth: 0, height: 38, borderRadius: 9, borderWidth: 1, borderColor: c.borderStrong, textAlign: 'center', fontFamily: fonts.medium, fontSize: 16, color: c.text, paddingVertical: 0 }}
-    />
-  );
+  const { c } = useTheme();
+  return <NumberField value={value} onChange={onChange} placeholder="—" box={{ flex: 1, minWidth: 0, height: 38, borderRadius: 11, borderWidth: 1, borderColor: c.borderStrong }} text={{ fontFamily: fonts.medium, fontSize: 16 }} />;
 }
