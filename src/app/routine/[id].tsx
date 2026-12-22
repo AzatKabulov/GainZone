@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { type ComponentRef, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { useState } from 'react';
+import { ScrollView, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -9,6 +9,7 @@ import { fmtRest, REST_PRESETS } from '@/components/ExerciseBlock';
 import { FxHost } from '@/components/FxHost';
 import { MenuHost } from '@/components/MenuHost';
 import { NOTE_ICON, NoteLines, NoteSheet } from '@/components/Notes';
+import { NumberField } from '@/components/NumberField';
 import { ReorderSheet } from '@/components/ReorderSheet';
 import { SwipeDelete } from '@/components/SwipeDelete';
 import { ExerciseThumb, FieldLabel, SheetHeader } from '@/components/kit';
@@ -21,7 +22,6 @@ import { confirm, openMenu } from '@/lib/menu';
 import { MOVE } from '@/lib/motion';
 import { notesOf, withNotes } from '@/lib/notes';
 import { setPickHandler } from '@/lib/pick';
-import { fmtKg } from '@/lib/stats';
 import { linkWithNext, normalizeSupersets, supersetInfo, unlink, type SupersetInfo } from '@/lib/superset';
 import { inOrder, startOrAsk, startWorkout } from '@/lib/workout';
 import { useData, uuid, type TemplateExercise, type TemplateSet } from '@/store/data';
@@ -304,7 +304,7 @@ function RoutineExercise({
                       <Text style={{ fontFamily: fonts.semibold, fontSize: 14, color: warm ? WARM : c.textDim }}>{warm ? 'W' : n}</Text>
                     </Press>
                     {fields.map((f) => (
-                      <Field key={f.key} value={s[f.key] ?? null} unit={f.unit} onChange={(v) => patchSet(s.id, { [f.key]: v })} />
+                      <NumberField key={f.key} value={s[f.key] ?? null} unit={f.unit} onChange={(v) => patchSet(s.id, { [f.key]: v })} box={{ flex: 1, height: 38, marginLeft: 6, borderRadius: 12 }} />
                     ))}
                   </View>
                 </View>
@@ -333,40 +333,5 @@ function Pill({ icon, label, onPress, active }: { icon: React.ComponentProps<typ
       <Ionicons name={icon} size={15} color={active ? accent : c.textDim} />
       <Text style={{ fontFamily: fonts.medium, fontSize: 13.5, color: active ? c.text : c.textDim }}>{label}</Text>
     </Press>
-  );
-}
-
-/** A number with its unit, e.g. "90 kg". The whole area is tappable and lights up while you type. */
-function Field({ value, unit, onChange }: { value: number | null; unit: string; onChange: (v: number | null) => void }) {
-  const { c, accent, isDark } = useTheme();
-  const input = useRef<ComponentRef<typeof TextInput>>(null);
-  const [text, setText] = useState(value === null ? '' : fmtKg(value));
-  const [focused, setFocused] = useState(false);
-  return (
-    <Pressable
-      onPress={() => input.current?.focus()}
-      style={{ flex: 1, height: 38, marginLeft: 6, borderRadius: 12, flexDirection: 'row', alignItems: 'center', backgroundColor: focused ? alpha(accent, 0.12) : 'transparent' }}
-    >
-      <TextInput
-        ref={input}
-        value={text}
-        onChangeText={(t) => {
-          const clean = t.replace(',', '.').replace(/[^0-9.]/g, '');
-          setText(clean);
-          onChange(clean === '' ? null : Number(clean));
-        }}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        selectTextOnFocus
-        keyboardType="decimal-pad"
-        keyboardAppearance={isDark ? 'dark' : 'light'}
-        selectionColor={accent}
-        placeholder="0"
-        placeholderTextColor={c.textFaint}
-        accessibilityLabel={unit}
-        style={{ flex: 1.15, width: 0, minWidth: 0, height: 38, textAlign: 'right', fontFamily: fonts.semibold, fontSize: 18, color: c.text, paddingVertical: 0, paddingHorizontal: 0 }}
-      />
-      <Text style={{ flex: 1, paddingLeft: 5, paddingTop: 2, fontFamily: fonts.body, fontSize: 13, color: c.textDim }}>{unit}</Text>
-    </Pressable>
   );
 }

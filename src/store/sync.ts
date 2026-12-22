@@ -73,8 +73,16 @@ async function push(userId: string) {
       .filter(Boolean)
       .map((r) => ({ ...r, user_id: userId }));
     for (let i = 0; i < rows.length; i += 200) {
-      const chunk = rows.slice(i, i + 200);
-      const { error } = await supabase.from(REMOTE[table]).upsert(chunk, { onConflict: 'id' });
+      let chunk = rows.slice(i, i + 200);
+      let { error } = await supabase.from(REMOTE[table]).upsert(chunk, { onConflict: 'id' });
+      if (error?.code === 'PGRST204' && table === 'exercises') {
+        // The database has no `photo` column yet (migration 20261221230000): exercises with a picture
+        // wait on the phone, still dirty, and everything else goes up instead of the whole sync failing.
+        chunk = chunk.filter((r) => !('photo' in r && r.photo));
+        if (!chunk.length) continue;
+        const plain = chunk.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'photo')));
+        ({ error } = await supabase.from(REMOTE[table]).upsert(plain, { onConflict: 'id' }));
+      }
       if (error) throw new Error(`${error.code ?? ''} ${error.message}`);
       useData.getState().markClean(
         table,

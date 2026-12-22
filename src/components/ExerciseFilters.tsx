@@ -11,6 +11,7 @@ import { MUSCLE_ICONS } from '@/data/muscleIcons';
 import type { MuscleId } from '@/data/muscles';
 import { alpha, fonts, useTheme } from '@/theme';
 import { Backdrop, SheetGrab, SheetModal, SheetPanel, useSheetDrag } from './Backdrop';
+import { EquipIcon } from './EquipIcon';
 import { Button, Press, Txt, type IconName } from './ui';
 
 /* ─────────────────────────── filter model ─────────────────────────── */
@@ -43,19 +44,6 @@ export const MUSCLE_FILTERS: MuscleFilter[] = [
   { id: 'cardio', label: 'Cardio', section: 'OTHER', muscles: [], icon: 'heart' },
 ];
 
-const EQUIP_ICON: Partial<Record<Equip, IconName>> = {
-  barbell: 'barbell',
-  dumbbell: 'barbell-outline',
-  cable: 'git-pull-request-outline',
-  machine: 'cog-outline',
-  smith: 'grid-outline',
-  bodyweight: 'body-outline',
-  ezbar: 'remove-outline',
-  kettlebell: 'bag-handle-outline',
-  band: 'infinite-outline',
-  cardio: 'bicycle-outline',
-  other: 'ellipsis-horizontal',
-};
 export const EQUIP_ORDER: Equip[] = ['barbell', 'dumbbell', 'cable', 'machine', 'smith', 'bodyweight', 'ezbar', 'kettlebell', 'band', 'cardio', 'other'];
 
 export function matchMuscle(ex: ExerciseDef, f: string | null): boolean {
@@ -108,20 +96,22 @@ export function FilterButton({ label, active, onPress, onClear }: { label: strin
 
 /* ─────────────────────────── sheets ─────────────────────────── */
 
-function Sheet({
+const showLabel = (count: number) => `SHOW ${count} RESULT${count === 1 ? '' : 'S'}`;
+
+export function Sheet({
   title,
   onClose,
   children,
-  count,
+  doneLabel,
   onClear,
-  onShow,
+  onDone,
 }: {
   title: string;
   onClose: () => void;
   children: React.ReactNode;
-  count: number;
+  doneLabel: string;
   onClear: () => void;
-  onShow: () => void;
+  onDone: () => void;
 }) {
   const { c, accent } = useTheme();
   const insets = useSafeAreaInsets();
@@ -147,7 +137,7 @@ function Sheet({
           </ScrollView>
           <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 20, paddingTop: 12, paddingBottom: insets.bottom + 12, borderTopWidth: 1, borderTopColor: c.border }}>
             <Button label="CLEAR" variant="outline" onPress={onClear} style={{ flex: 1 }} />
-            <Button label={`SHOW ${count} RESULT${count === 1 ? '' : 'S'}`} onPress={onShow} style={{ flex: 2 }} />
+            <Button label={doneLabel} onPress={onDone} style={{ flex: 2 }} />
           </View>
         </SheetPanel>
       </View>
@@ -181,7 +171,7 @@ function MuscleBody({ value, countFor, onApply, onClose }: { value: string | nul
   const tileW = Math.floor((gridW - 16) / 3) - 1;
   const sections = ['UPPER BODY', 'CORE', 'LOWER BODY', 'OTHER'] as const;
   return (
-    <Sheet title="MUSCLE GROUP" onClose={onClose} count={countFor(draft)} onClear={() => setDraft(null)} onShow={() => onApply(draft)}>
+    <Sheet title="MUSCLE GROUP" onClose={onClose} doneLabel={showLabel(countFor(draft))} onClear={() => setDraft(null)} onDone={() => onApply(draft)}>
       {sections.map((sec) => (
         <View key={sec}>
           <Txt variant="label" style={{ marginTop: 18, marginBottom: 10 }}>
@@ -251,7 +241,7 @@ function EquipBody({ value, countFor, onApply, onClose }: { value: Equip | null;
   const { c, accent } = useTheme();
   const [draft, setDraft] = useState<Equip | null>(value);
   return (
-    <Sheet title="EQUIPMENT" onClose={onClose} count={countFor(draft)} onClear={() => setDraft(null)} onShow={() => onApply(draft)}>
+    <Sheet title="EQUIPMENT" onClose={onClose} doneLabel={showLabel(countFor(draft))} onClear={() => setDraft(null)} onDone={() => onApply(draft)}>
       <View style={{ marginTop: 10 }}>
         {EQUIP_ORDER.filter((e) => countFor(e) > 0).map((e) => {
           const on = draft === e;
@@ -264,7 +254,7 @@ function EquipBody({ value, countFor, onApply, onClose }: { value: Equip | null;
               style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: c.border }}
             >
               <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: on ? alpha(accent, 0.16) : c.surface2, alignItems: 'center', justifyContent: 'center' }}>
-                <Ionicons name={EQUIP_ICON[e] ?? 'barbell-outline'} size={19} color={on ? accent : c.textDim} />
+                <EquipIcon equip={e} size={21} color={on ? accent : c.textDim} />
               </View>
               <Text style={{ flex: 1, fontFamily: fonts.semibold, fontSize: 15.5, color: c.text }}>{EQUIP_NAME[e]}</Text>
               <Text style={{ fontFamily: fonts.mono, fontSize: 11, color: c.textFaint }}>{countFor(e)}</Text>

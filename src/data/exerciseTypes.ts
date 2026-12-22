@@ -38,6 +38,8 @@ export interface ExerciseDef {
   uni?: boolean;
   aka?: string[];
   custom?: boolean;
+  /** your own picture (custom exercises), as a data URI */
+  photo?: string | null;
 }
 
 export const EQUIP_NAME: Record<Equip, string> = {

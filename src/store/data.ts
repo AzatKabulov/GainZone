@@ -153,6 +153,8 @@ export interface CustomExercise extends Base {
   muscles: Partial<Record<MuscleId, number>>;
   rest: number;
   notes: string;
+  /** your own picture, a small square as a data URI (missing on exercises made before build 28) */
+  photo?: string | null;
 }
 
 export interface Profile extends Base {
@@ -185,6 +187,7 @@ const FIELDS: { [K in TableName]: () => Fields<K> } = {
     muscles: {},
     rest: 120,
     notes: '',
+    photo: null,
   }),
   templates: () => ({ name: '', note: '', exercises: [], sort_order: Date.now(), last_used_at: null }),
   workouts: () => ({
