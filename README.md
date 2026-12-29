@@ -77,3 +77,6 @@ Expo SDK 58 · React Native 0.88 · React 19 · Expo Router · Zustand (persiste
 3. **Открыть в Expo Go.** Войти в Expo Go под аккаунтом `azatkabulov`, отсканировать QR выше камерой iPhone или открыть ссылку `exp://u.expo.dev/10b59227-b7c4-433a-a8a9-95a95e3cc525?channel-name=main&runtime-version=exposdk:58.0.0`. Всегда открывается последняя опубликованная версия — компьютер не нужен.
 
 Exercise animations: [hasaneyldrm/exercises-dataset](https://github.com/hasaneyldrm/exercises-dataset) (MIT for data; media © [Gym visual](https://gymvisual.com/), redistributed there at 180×180 with permission — keep the attribution; get your own Gym visual licence before publishing the app in a store). Files in `assets/exgif/`, mapping in `src/data/exerciseGifs.ts`.
+
+3D anatomical model: derived from [Anatomy Atlas](https://github.com/SirwanAfifi/anatomy-atlas) / [Z-Anatomy](https://github.com/Z-Anatomy/Models-of-human-anatomy) (CC BY-SA 4.0), based on BodyParts3D © The Database Center for Life Science (CC BY-SA 2.1 Japan). Attribution and licence texts in `assets/anatomy/`, packed geometry in `src/data/anatomyMesh.json`.
+

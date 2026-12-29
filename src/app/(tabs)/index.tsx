@@ -107,8 +107,9 @@ export default function DashboardScreen() {
           title="DASHBOARD"
           right={
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <IconBtn icon="calendar-outline" onPress={() => router.push('/habit/workouts')} />
-              <IconBtn icon="options-outline" onPress={() => setCustomize(true)} />
+              <IconBtn icon="body-outline" accessibilityLabel="Muscle Activity" onPress={() => router.push('/muscle-activity')} />
+              <IconBtn icon="calendar-outline" accessibilityLabel="Workout Activity" onPress={() => router.push('/habit/workouts')} />
+              <IconBtn icon="options-outline" accessibilityLabel="Customize Dashboard" onPress={() => setCustomize(true)} />
             </View>
           }
         />

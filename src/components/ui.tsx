@@ -271,6 +271,7 @@ export function IconBtn({
   color,
   style,
   disabled,
+  accessibilityLabel,
 }: {
   icon: IconName;
   onPress?: () => void;
@@ -279,6 +280,7 @@ export function IconBtn({
   color?: string;
   style?: StyleProp<ViewStyle>;
   disabled?: boolean;
+  accessibilityLabel?: string;
 }) {
   const { c, accent, onAccent } = useTheme();
   return (
@@ -288,6 +290,8 @@ export function IconBtn({
       onPress={onPress}
       disabled={disabled}
       hitSlop={6}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       style={[
         {
           opacity: disabled ? 0.35 : 1,
