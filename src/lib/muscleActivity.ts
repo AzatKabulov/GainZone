@@ -567,7 +567,7 @@ function toHex(r: number, g: number, b: number): string {
  */
 export function activityColorHex(intensity: number, accentHex: string, isDark: boolean): string {
   const t = Math.max(0, Math.min(1, intensity));
-  const neutral: [number, number, number] = isDark ? [50, 52, 58] : [182, 178, 170];
+  const neutral: [number, number, number] = isDark ? [66, 70, 78] : [188, 184, 176];
   if (t <= 0.001) return toHex(neutral[0], neutral[1], neutral[2]);
 
   const [ar, ag, ab] = parseHex(accentHex);

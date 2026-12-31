@@ -78,5 +78,5 @@ Expo SDK 58 · React Native 0.88 · React 19 · Expo Router · Zustand (persiste
 
 Exercise animations: [hasaneyldrm/exercises-dataset](https://github.com/hasaneyldrm/exercises-dataset) (MIT for data; media © [Gym visual](https://gymvisual.com/), redistributed there at 180×180 with permission — keep the attribution; get your own Gym visual licence before publishing the app in a store). Files in `assets/exgif/`, mapping in `src/data/exerciseGifs.ts`.
 
-3D anatomical model: derived from [Anatomy Atlas](https://github.com/SirwanAfifi/anatomy-atlas) / [Z-Anatomy](https://github.com/Z-Anatomy/Models-of-human-anatomy) (CC BY-SA 4.0), based on BodyParts3D © The Database Center for Life Science (CC BY-SA 2.1 Japan). Attribution and licence texts in `assets/anatomy/`, packed geometry in `src/data/anatomyMesh.json`.
+3D anatomical model: sculpted and segmented for GainZone from [Mint Free 3D Models — Athletic Male Base Mesh](https://mint.gg/free-3d-models/athletic-male-base-mesh) (CC0 1.0 Public Domain). Provenance in `assets/anatomy/`, reproducible Blender pipeline in `scripts/anatomy/build-mannequin-mesh.py`, packed GZM2 geometry in `src/data/anatomyMesh.json`.
 

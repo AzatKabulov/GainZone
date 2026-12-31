@@ -1,17 +1,12 @@
-Adapted Anatomy Atlas model assets and derived anatomical metadata
-are licensed under Creative Commons Attribution-ShareAlike 4.0 International.
+Creative Commons CC0 1.0 Universal (Public Domain Dedication)
 
-SPDX-License-Identifier: CC-BY-SA-4.0
+The 3D sculptural athletic mannequin base mesh used for GainZone's Muscle Activity
+screen ("Athletic Male Base Mesh" from Mint Free 3D Models) is dedicated to the
+public domain under CC0 1.0 Universal:
 
-You may share and adapt these model assets, including commercially, provided
-you give appropriate credit, link to the licence, indicate modifications,
-and distribute adaptations under the same licence. You may not add legal or
-technological restrictions that prevent others from exercising these rights.
+https://creativecommons.org/publicdomain/zero/1.0/
 
-Canonical licence and full legal code:
-https://creativecommons.org/licenses/by-sa/4.0/
-https://creativecommons.org/licenses/by-sa/4.0/legalcode.en
-
-See NOTICE.txt for required source attribution and modification details.
-See UPSTREAM-LICENSE.txt for the original source notices.
-The complete legal code is bundled in CC-BY-SA-4.0.txt.
+To the extent possible under law, the original creator waived all copyright and
+related or neighboring rights to the base work. No attribution is legally required
+and commercial/non-commercial modification and redistribution are permitted without
+restriction.

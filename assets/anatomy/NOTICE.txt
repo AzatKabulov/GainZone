@@ -1,45 +1,22 @@
-ANATOMY ATLAS — 3D MODEL ATTRIBUTION
+GAINZONE — 3D MUSCLE ACTIVITY MANNEQUIN PROVENANCE
 
-Z-Anatomy - The libre 3D atlas of anatomy - CC-BY-SA 4.0
-https://github.com/Z-Anatomy/Models-of-human-anatomy
-Source revision: 6271cab1422c5b7baf7ee2a16ac21695da1bb295
+Source Asset:
+- Mint Free 3D Models — Athletic Male Base Mesh
+- Source page: https://mint.gg/free-3d-models/athletic-male-base-mesh
+- License: CC0 1.0 Universal (Public Domain Dedication)
+  https://creativecommons.org/publicdomain/zero/1.0/
 
-BodyParts3D - The Database Center for Life Science - CC-BY-SA 2.1 Japan
-https://dbarchive.biosciencedbc.jp/en/bodyparts3d/
-
-Original model: Kousaku Okubo / BodyParts3D.
-Z-Anatomy design, 3D, anatomy: Gauthier Kervyn.
-Z-Anatomy Blender add-on: Marcin Zielinski.
-The source authors do not endorse this application or its adaptations.
-
-The adapted male.glb and its derived anatomical metadata are distributed under
-Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).
-https://creativecommons.org/licenses/by-sa/4.0/
-
-Modifications for Anatomy Atlas:
-- Selected muscle, tendon, and supporting bone geometry; removed internal systems.
-- Normalized scale and orientation for a single interactive Three.js view.
-- Added PBR muscle/tendon materials and authored 2K multiscale fibre normal and roughness maps.
-- Applied bounded nonshrinking smoothing to muscle interiors, preserving material assignments and attachment tips.
-- Softened regular muscle/tendon boundary curves by at most 0.75 mm, retaining curve endpoints and branch junctions.
-- Subdivided broad low-density pectoral, deltoid, gluteal and trapezius surfaces once.
-- Joined/smoothed original head, hand, and foot surface regions for context.
-- Preserved individual muscle subdivisions and mapped 18 atlas muscle families.
-- Corrected the source's swapped upper/lower trapezius labels using mesh placement.
-- Compressed geometry with Meshopt using 16-bit positions, 14-bit normals and high-precision UVs; no geometry decimation.
-
-The fibre normal map is illustrative material detail, not measured fascicle data.
-The model is a teaching illustration, not patient-specific anatomy.
-No organs, internal-ear assets, cranial nerves, or source Wikipedia definitions
-are included in the exported model. Full upstream notices are preserved in
-UPSTREAM-LICENSE.txt; exact provenance and statistics are in manifest.json.
-
-Additional modifications for GainZone:
-- Grouped 126 muscle subdivisions into 13 interactive workout muscle groups plus
-  3 non-selectable sculptural context meshes (body surface, tendons/fascia, supporting bone).
-- Simplified meshes per anatomical part using MeshoptSimplifier (quadric error metrics)
-  while preserving outward normals and smooth head/hand/foot contours (~47.5K triangles).
-- Normalized height to 2.0 units centered at the origin and packed into quantized
-  GZM1 binary geometry (src/data/anatomyMesh.json) for offline mobile WebGL rendering.
-- Reproducible processing pipeline stored in scripts/anatomy/build-anatomy-mesh.mjs.
-
+Processing & Anatomical Adaptations for GainZone (scripts/anatomy/build-mannequin-mesh.py):
+- Welded UV seam duplicates into a single watertight closed manifold mesh and
+  normalized height to 2.0 units centered at the origin (Three.js Y-up, anterior +Z).
+- Unfolded the mid-thigh cuff seam into a continuous sculpted thigh sweep and
+  added refined left-right symmetric posterior/anterior athletic muscle definition
+  while preserving the smooth faceless sculptural mannequin head.
+- Symmetrically simplified to 26,500 triangles (13,252 vertices).
+- Baked 64-ray BVH studio Ambient Occlusion per vertex.
+- Mapped all 13 GainZone ActivityGroupIds (chest, back, shoulders, biceps, triceps,
+  quads, hamstrings, glutes, calves, abs, traps, forearms, adductors) with
+  Laplacian-feathered per-vertex weights for smooth glow transitions and accurate
+  barycentric raycast selection.
+- Packed into compact quantized GZM2 binary geometry in src/data/anatomyMesh.json
+  for fast offline WebGL rendering on iOS, Android, and Web via expo-gl + Three.js.
