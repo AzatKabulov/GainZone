@@ -112,6 +112,7 @@ export default function RootLayout() {
             <Stack.Screen name="metric" options={sheet} />
             <Stack.Screen name="habit/[kind]" options={sheet} />
             <Stack.Screen name="muscles" options={sheet} />
+            <Stack.Screen name="muscle-activity" options={sheet} />
             <Stack.Screen name="muscle/[group]" options={sheet} />
             <Stack.Screen name="settings" options={sheet} />
             <Stack.Screen name="finish/[id]" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />

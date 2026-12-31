@@ -1,0 +1,22 @@
+GAINZONE — 3D MUSCLE ACTIVITY MANNEQUIN PROVENANCE
+
+Source Asset:
+- Mint Free 3D Models — Athletic Male Base Mesh
+- Source page: https://mint.gg/free-3d-models/athletic-male-base-mesh
+- License: CC0 1.0 Universal (Public Domain Dedication)
+  https://creativecommons.org/publicdomain/zero/1.0/
+
+Processing & Anatomical Adaptations for GainZone (scripts/anatomy/build-mannequin-mesh.py):
+- Welded UV seam duplicates into a single watertight closed manifold mesh and
+  normalized height to 2.0 units centered at the origin (Three.js Y-up, anterior +Z).
+- Unfolded the mid-thigh cuff seam into a continuous sculpted thigh sweep and
+  added refined left-right symmetric posterior/anterior athletic muscle definition
+  while preserving the smooth faceless sculptural mannequin head.
+- Symmetrically simplified to 26,500 triangles (13,252 vertices).
+- Baked 64-ray BVH studio Ambient Occlusion per vertex.
+- Mapped all 13 GainZone ActivityGroupIds (chest, back, shoulders, biceps, triceps,
+  quads, hamstrings, glutes, calves, abs, traps, forearms, adductors) with
+  Laplacian-feathered per-vertex weights for smooth glow transitions and accurate
+  barycentric raycast selection.
+- Packed into compact quantized GZM2 binary geometry in src/data/anatomyMesh.json
+  for fast offline WebGL rendering on iOS, Android, and Web via expo-gl + Three.js.
