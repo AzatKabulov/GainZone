@@ -116,6 +116,8 @@ export default function RootLayout() {
             <Stack.Screen name="muscle/[group]" options={sheet} />
             <Stack.Screen name="settings" options={sheet} />
             <Stack.Screen name="finish/[id]" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
+            {/* no swipe to close: turning the ring downwards would drag the screen away */}
+            <Stack.Screen name="rate/[id]" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
           </Stack.Protected>
           <Stack.Protected guard={!signedIn}>
             <Stack.Screen name="sign-in" options={{ animation: 'fade' }} />

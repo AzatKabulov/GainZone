@@ -1,22 +1,26 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SheetHeader, Stat } from '@/components/kit';
+import { MiniRing } from '@/components/MiniRing';
 import { MonthGrid, MonthHeader, shiftMonth } from '@/components/MonthCalendar';
-import { Card, Chip, Txt } from '@/components/ui';
+import { Card, Chip, Press, Txt } from '@/components/ui';
 import { YearHeatmap } from '@/components/YearHeatmap';
-import { todayKey } from '@/lib/date';
+import { dayNum, monthShort, todayKey } from '@/lib/date';
 import { dayStreak, weighDayKeys, workoutDayKeys } from '@/lib/dashboard';
 import { goBack } from '@/lib/nav';
 import { metricsSorted } from '@/lib/profile';
 import { useStartedWorkouts } from '@/lib/started';
-import { fmtKg, weekStreak } from '@/lib/stats';
+import { fmtKg, scoreByDay, weekStreak, workoutsByDay } from '@/lib/stats';
 import { useData } from '@/store/data';
-import { fonts, useTheme } from '@/theme';
+import { alpha, fonts, useTheme } from '@/theme';
 
-/** Habit page: month calendar (tracked days filled) + a year at a glance. kind = 'weigh' | 'workouts'. */
+/**
+ * Habit page: month calendar + a year at a glance. kind = 'weigh' | 'workouts'.
+ * Weigh-ins fill the tracked days; workouts draw a ring per day, as full as the workout went.
+ */
 export default function HabitScreen() {
   const { kind } = useLocalSearchParams<{ kind: string }>();
   const weigh = kind === 'weigh';
@@ -32,6 +36,15 @@ export default function HabitScreen() {
   const set = useMemo(() => new Set(keys), [keys]);
   const todayWeight = sorted.filter((m) => m.weight && m.date === today).pop()?.weight;
   const monthCount = keys.filter((k) => k.startsWith(month)).length;
+
+  const byDay = useMemo(() => workoutsByDay(history), [history]);
+  const scores = useMemo(() => scoreByDay(history), [history]);
+  const rated = Object.entries(scores).filter(([k]) => k.startsWith(month));
+  const average = rated.length ? Math.round(rated.reduce((a, [, v]) => a + v, 0) / rated.length) : 0;
+  const best = rated.reduce<[string, number] | null>((top, x) => (!top || x[1] > top[1] ? x : top), null);
+  const { width } = useWindowDimensions();
+  // seven cells and six gaps of 6 inside the screen and card padding (MonthGrid stops at 480)
+  const cell = Math.floor((Math.min(480, width - 40 - 34) - 36) / 7);
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bgElevated }}>
@@ -59,6 +72,33 @@ export default function HabitScreen() {
             renderDay={(k) => {
               const on = set.has(k);
               const isToday = k === today;
+              if (!weigh) {
+                const score = scores[k] ?? null;
+                const workout = byDay[k]?.find((w) => w.ended_at);
+                return (
+                  <Press
+                    scaleTo={0.9}
+                    disabled={!workout}
+                    onPress={() => router.push(`/session/${workout?.id}`)}
+                    accessibilityLabel={`${dayNum(k)} ${monthShort(k)}: ${on ? (score === null ? 'trained' : `workout ${score} percent`) : 'no workout'}`}
+                    style={{ flex: 1, alignItems: 'center', justifyContent: 'center', opacity: k > today ? 0.35 : 1 }}
+                  >
+                    <MiniRing
+                      value={score}
+                      size={cell}
+                      stroke={Math.max(3, Math.round(cell * 0.11))}
+                      color={accent}
+                      track={isToday ? c.borderStrong : c.surface3}
+                      halo={alpha(accent, 0.1)}
+                      delay={(dayNum(k) - 1) * 14}
+                    >
+                      {/* trained but not rated: a filled dot behind the number */}
+                      {on && score === null ? <View style={{ position: 'absolute', width: cell * 0.7, height: cell * 0.7, borderRadius: cell, backgroundColor: accent }} /> : null}
+                      <Text style={{ fontFamily: fonts.semibold, fontSize: 13, color: on && score === null ? onAccent : isToday ? accent : on ? c.text : c.textDim }}>{dayNum(k)}</Text>
+                    </MiniRing>
+                  </Press>
+                );
+              }
               return (
                 <View
                   style={{
@@ -77,9 +117,30 @@ export default function HabitScreen() {
               );
             }}
           />
-          <View style={{ flexDirection: 'row', gap: 16, marginTop: 16 }}>
-            <Legend filled label="TRACKED" />
-            <Legend label="UNTRACKED" />
+          {!weigh && best ? (
+            <View style={{ flexDirection: 'row', marginTop: 16 }}>
+              <Stat label="AVERAGE" value={`${average}%`} />
+              <Stat label="RATED" value={String(rated.length)} unit={rated.length === 1 ? 'DAY' : 'DAYS'} />
+              <Stat label={`BEST · ${dayNum(best[0])} ${monthShort(best[0]).toUpperCase()}`} value={`${best[1]}%`} />
+            </View>
+          ) : null}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 16 }}>
+            {weigh ? (
+              <>
+                <Legend filled label="TRACKED" />
+                <Legend label="UNTRACKED" />
+              </>
+            ) : (
+              <>
+                <Legend filled label="TRAINED" />
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <MiniRing value={65} size={14} stroke={3} color={accent} track={c.surface3} duration={0} />
+                  <Txt variant="label" style={{ fontSize: 9 }}>
+                    HOW IT WENT
+                  </Txt>
+                </View>
+              </>
+            )}
             <View style={{ flex: 1 }} />
             <Chip label="TODAY" onPress={() => setMonth(today.slice(0, 7))} />
           </View>

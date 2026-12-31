@@ -10,6 +10,7 @@ import { MenuHost } from '@/components/MenuHost';
 import { FieldLabel, SheetHeader, Stat } from '@/components/kit';
 import { NOTE_ICON } from '@/components/Notes';
 import { NumberField } from '@/components/NumberField';
+import { ScoreCard } from '@/components/RateWorkout';
 import { Button, Card, Empty, Input, Press, Section, Txt } from '@/components/ui';
 import { dateKey, relativeLabel } from '@/lib/date';
 import { getExercise, useExName } from '@/lib/exercise';
@@ -158,6 +159,10 @@ export default function SessionScreen() {
             </Txt>
           ) : null}
         </Card>
+
+        <View style={{ marginTop: 10 }}>
+          <ScoreCard w={w} onPress={() => router.push(`/rate/${w.id}`)} />
+        </View>
 
         <Section label="EXERCISES" count={w.exercises.length} style={{ marginTop: 22, marginBottom: 10 }} />
         {editing && draft ? (

@@ -9,6 +9,7 @@ import { DurationSheet } from '@/components/DurationSheet';
 import { Delta } from '@/components/charts';
 import { FxHost } from '@/components/FxHost';
 import { FieldLabel, heatColors, Stat } from '@/components/kit';
+import { RateWorkout, ScoreCard } from '@/components/RateWorkout';
 import { Button, Card, fitEmoji, Input, Press, Section, Txt } from '@/components/ui';
 import { MUSCLE_IDS, MUSCLES, type MuscleId } from '@/data/muscles';
 import { todayKey } from '@/lib/date';
@@ -53,6 +54,8 @@ export default function FinishScreen() {
   const [note, setNote] = useState(w?.note ?? '');
   const [bw, setBw] = useState('');
   const [updateRoutine, setUpdateRoutine] = useState(false);
+  // the ring opens by itself on a workout that isn't rated yet
+  const [rating, setRating] = useState(() => w?.score == null);
 
   const data = useMemo(() => {
     if (!w) return null;
@@ -131,6 +134,10 @@ export default function FinishScreen() {
               </View>
             ) : null}
           </Card>
+        </Animated.View>
+
+        <Animated.View entering={FadeInDown.delay(110).duration(450)} style={{ marginTop: 10 }}>
+          <ScoreCard w={w} onPress={() => setRating(true)} />
         </Animated.View>
 
         {data.prs.length ? (
@@ -256,6 +263,7 @@ export default function FinishScreen() {
         }}
         onClose={() => setDurOpen(false)}
       />
+      {rating ? <RateWorkout id={w.id} onClose={() => setRating(false)} /> : null}
       <FxHost />
     </View>
   );

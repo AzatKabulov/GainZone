@@ -278,6 +278,16 @@ export function workoutsByDay(list: Workout[]): Record<string, Workout[]> {
   return out;
 }
 
+/** How each day went, 0–100: the average of its rated workouts. Days with none are left out. */
+export function scoreByDay(list: Workout[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [day, ws] of Object.entries(workoutsByDay(list))) {
+    const rated = ws.flatMap((w) => w.score ?? []);
+    if (rated.length) out[day] = Math.round(rated.reduce((a, b) => a + b, 0) / rated.length);
+  }
+  return out;
+}
+
 /* ─────────────────────────── formatting ─────────────────────────── */
 
 export function fmtKg(v: number | null | undefined): string {

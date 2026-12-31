@@ -122,6 +122,8 @@ export interface Workout extends Base {
   feeling: number | null;
   /** energy, 1–5 */
   energy: number | null;
+  /** how the workout went, 0–100, picked on the ring (missing on workouts saved before build 32) */
+  score?: number | null;
   bodyweight: number | null;
   volume: number;
   sets_count: number;
@@ -201,6 +203,7 @@ const FIELDS: { [K in TableName]: () => Fields<K> } = {
     note: '',
     feeling: null,
     energy: null,
+    score: null,
     bodyweight: null,
     volume: 0,
     sets_count: 0,

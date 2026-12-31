@@ -12,13 +12,16 @@ import { getExercise, useExName } from '@/lib/exercise';
 import { createPastWorkout } from '@/lib/workout';
 import { haptic } from '@/lib/haptics';
 import { CALM, MOVE } from '@/lib/motion';
-import { exerciseTotals, fmtDur, fmtVolume, isWorking, setsLine, weekStreak, workoutLabel, workoutsByDay } from '@/lib/stats';
+import { exerciseTotals, fmtDur, fmtVolume, isWorking, scoreByDay, setsLine, weekStreak, workoutLabel, workoutsByDay } from '@/lib/stats';
 import type { Workout } from '@/store/data';
 import { alpha, fonts, useTheme } from '@/theme';
+import { MiniRing } from './MiniRing';
 import { monthCells, shiftMonth } from './MonthCalendar';
 import { Card, Press, Txt } from './ui';
 
 const DOW = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+/** Height of a day: room for a rating ring with the workout's name under it. */
+const CELL = 46;
 
 /** Main muscle groups a workout hit (primary movers only), most sets first. */
 export function workoutGroups(w: Workout): GroupId[] {
@@ -51,6 +54,7 @@ export function ActivityCalendar({ list, goal }: { list: Workout[]; goal: number
   const [day, setDay] = useState<string | null>(today);
 
   const byDay = useMemo(() => workoutsByDay(list), [list]);
+  const scores = useMemo(() => scoreByDay(list), [list]);
   const streak = useMemo(() => weekStreak(list), [list]);
 
   const weekStart = startOfWeek(today);
@@ -138,41 +142,50 @@ export function ActivityCalendar({ list, goal }: { list: Workout[]; goal: number
               {rows.map((row, ri) => (
                 <View key={ri} style={{ flexDirection: 'row', gap: 4 }}>
                   {row.map((k, i) => {
-                    if (!k) return <View key={`p${i}`} style={{ flex: 1, height: 40 }} />;
+                    if (!k) return <View key={`p${i}`} style={{ flex: 1, height: CELL }} />;
                     const ws = byDay[k] ?? [];
                     const sel = k === day;
                     const isToday = k === today;
                     const future = k > today;
-                    const fg = ws.length ? onAccent : isToday ? accent : c.textDim;
+                    // a rated day shows its ring instead of the solid fill
+                    const score = scores[k] ?? null;
+                    const filled = ws.length > 0 && score === null;
+                    const fg = filled ? onAccent : ws.length ? c.text : isToday ? accent : c.textDim;
                     return (
                       <Press
                         key={k}
                         scaleTo={0.92}
                         disabled={future}
-                        accessibilityLabel={`${dayNum(k)} ${monthLong(new Date(y, m - 1, 1))}${ws.length ? `, ${ws.map((w) => w.name).join(', ')}` : ''}`}
+                        accessibilityLabel={`${dayNum(k)} ${monthLong(new Date(y, m - 1, 1))}${ws.length ? `, ${ws.map((w) => w.name).join(', ')}` : ''}${score === null ? '' : `, ${score} percent`}`}
                         onPress={() => {
                           haptic.tap();
                           setDay(k);
                         }}
                         style={{
                           flex: 1,
-                          height: 40,
+                          height: CELL,
                           borderRadius: 10,
                           alignItems: 'center',
                           justifyContent: 'center',
-                          backgroundColor: ws.length ? accent : c.surface2,
+                          backgroundColor: filled ? accent : c.surface2,
                           borderWidth: sel ? 2 : 1,
                           borderColor: sel ? c.text : isToday ? accent : ws.length ? 'transparent' : c.border,
                           opacity: future ? 0.3 : 1,
                         }}
                       >
-                        <Text style={{ fontFamily: fonts.semibold, fontSize: 13, lineHeight: 16, color: fg }}>{dayNum(k)}</Text>
+                        {score === null ? (
+                          <Text style={{ fontFamily: fonts.semibold, fontSize: 13, lineHeight: 16, color: fg }}>{dayNum(k)}</Text>
+                        ) : (
+                          <MiniRing value={score} size={30} stroke={3.5} color={accent} track={c.surface3} duration={500}>
+                            <Text style={{ fontFamily: fonts.semibold, fontSize: 11.5, lineHeight: 15, color: fg }}>{dayNum(k)}</Text>
+                          </MiniRing>
+                        )}
                         {ws.length ? (
                           <Text
                             numberOfLines={1}
                             adjustsFontSizeToFit
                             minimumFontScale={0.6}
-                            style={{ fontFamily: fonts.mono, fontSize: 7, letterSpacing: 0.2, color: fg, maxWidth: '92%' }}
+                            style={{ fontFamily: fonts.mono, fontSize: 7, letterSpacing: 0.2, color: filled ? onAccent : accent, maxWidth: '92%' }}
                           >
                             {workoutLabel(ws[0].name)}
                             {ws.length > 1 ? `+${ws.length - 1}` : ''}
@@ -257,6 +270,11 @@ export function DayDetail({ day, workouts }: { day: string; workouts: Workout[] 
                   </Txt>
                 ) : null}
               </View>
+              {w.score != null ? (
+                <Txt variant="mono" color={accent}>
+                  {w.score}%
+                </Txt>
+              ) : null}
               <Ionicons name="chevron-forward" size={16} color={c.textFaint} />
             </Press>
             <View style={{ marginTop: 10, gap: 9 }}>
