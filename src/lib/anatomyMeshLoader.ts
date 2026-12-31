@@ -56,7 +56,7 @@ function readAscii(bytes: Uint8Array, offset: number, length: number): string {
 
 /**
  * Decode a packed GZM2 seamless sculptural mannequin into a single Three.js BufferGeometry
- * with smooth normals, baked studio AO, shorts fabric mask, and feathered per-vertex muscle weights.
+ * with smooth normals, baked studio AO, shorts fabric mask, and per-vertex muscle coverage.
  */
 export function decodeAnatomyGzm2(base64Data: string): DecodedMannequinModel {
   const bytes = decodeBase64(base64Data);
@@ -191,7 +191,7 @@ const _voteBuf = new Float32Array(16);
 
 /**
  * Resolve an exact raycast hit point (in mannequin local object space) on triangle (a, b, c)
- * to the dominant anatomical muscle group using barycentric interpolation of feathered weights.
+ * to the dominant anatomical muscle group using barycentric interpolation of its coverage.
  * Returns null when tapping neutral regions (head, neck, hands, kneecaps, shins, ankles, feet).
  */
 export function resolveMannequinHitMuscle(
@@ -230,7 +230,8 @@ export function resolveMannequinHitMuscle(
   addVert(c, wC);
 
   let bestIdx = 0;
-  let bestScore = 0.24; // minimum anatomical confidence to prevent grazing neutral areas
+  // Coverage is 0.5 on a muscle's drawn outline; a little under it forgives a finger's aim.
+  let bestScore = 0.35;
   for (let i = 1; i <= model.muscleNames.length; i++) {
     if (_voteBuf[i] > bestScore) {
       bestScore = _voteBuf[i];

@@ -38,9 +38,10 @@ export interface MuscleBody3DProps {
 /* ─────────────────────────── Sculptural Studio Mannequin Shaders ─────────────────────────── */
 
 /**
- * Vertex shader evaluates feathered per-vertex muscle weights against the 13 muscle uniform
- * channels (using an unrolled helper for 100% WebGL1/WebGL2/OpenGL ES compatibility on iOS/Android)
- * and passes smooth continuous tint/glow/selection values to the fragment shader.
+ * Each vertex carries its coverage by up to two muscles (0.5 = on the muscle's outline, see
+ * scripts/anatomy/muscle_regions.py). The vertex shader looks up their state (with an unrolled
+ * helper, as uniform arrays cannot be indexed freely everywhere) and hands the fragment shader
+ * the coverage of the selected muscle and of the others apart, so each keeps a sharp edge.
  */
 const MANNEQUIN_VERT = /* glsl */ `
 precision highp float;
@@ -61,11 +62,12 @@ varying vec3 vWorldNormal;
 varying vec3 vWorldPos;
 varying vec3 vObjPos;
 varying float vAo;
-varying vec3 vMuscleColor;
-varying float vMuscleAlpha;
-varying float vMuscleGlow;
-varying float vSelectedMask;
-varying float vGluteWeight;
+// Sums weighted by coverage. vSel: coverage, alpha, glow, selectedness. vRest: coverage, alpha, glow.
+varying vec4 vSel;
+varying vec3 vSelColor;
+varying vec3 vRest;
+varying vec3 vRestColor;
+varying float vGluteCover;
 
 void sampleMuscle(float idx, out vec3 col, out vec4 st) {
   col = vec3(0.0);
@@ -87,6 +89,19 @@ void sampleMuscle(float idx, out vec3 col, out vec4 st) {
   st = uMuscleState[12];
 }
 
+void addMuscle(vec3 col, vec4 st, float weight) {
+  // A muscle with nothing to show takes no part, so it cannot blur a neighbour's edge.
+  float cover = weight * smoothstep(0.0, 0.05, st.x);
+  float alpha = cover * st.x;
+  if (st.z > 0.004) {
+    vSel += vec4(cover, alpha, cover * st.y, cover * st.z);
+    vSelColor += col * alpha;
+  } else {
+    vRest += vec3(cover, alpha, cover * st.y);
+    vRestColor += col * alpha;
+  }
+}
+
 void main() {
   vObjPos = position;
   vAo = aAo;
@@ -96,19 +111,16 @@ void main() {
   sampleMuscle(aMuscleIdx.x, c0, s0);
   sampleMuscle(aMuscleIdx.y, c1, s1);
 
-  float w0 = aMuscleWeight.x;
-  float w1 = aMuscleWeight.y;
-
-  float a0 = w0 * s0.x;
-  float a1 = w1 * s1.x;
-  float totalAlpha = clamp(a0 + a1, 0.0, 1.0);
-
-  vec3 blendedColor = (a0 + a1 > 0.0001) ? (c0 * a0 + c1 * a1) / (a0 + a1) : vec3(0.0);
-  vMuscleColor = blendedColor;
-  vMuscleAlpha = totalAlpha;
-  vMuscleGlow = clamp(w0 * s0.y + w1 * s1.y, 0.0, 1.25);
-  vSelectedMask = clamp(w0 * s0.z + w1 * s1.z, 0.0, 1.0);
-  vGluteWeight = clamp(w0 * s0.w + w1 * s1.w, 0.0, 1.0);
+  vSel = vec4(0.0);
+  vSelColor = vec3(0.0);
+  vRest = vec3(0.0);
+  vRestColor = vec3(0.0);
+  addMuscle(c0, s0, aMuscleWeight.x);
+  addMuscle(c1, s1, aMuscleWeight.y);
+  // Only glutes that are showing may shine through the shorts.
+  vGluteCover =
+    aMuscleWeight.x * s0.w * smoothstep(0.0, 0.05, s0.x) +
+    aMuscleWeight.y * s1.w * smoothstep(0.0, 0.05, s1.x);
 
   vec4 worldPos = modelMatrix * vec4(position, 1.0);
   vWorldPos = worldPos.xyz;
@@ -123,7 +135,7 @@ void main() {
  * - Luminous pearl-alabaster sculptural ceramic physique with baked 64-ray studio AO
  * - Soft wrap studio 4-light shading + satin Blinn-GGX specular + cool studio Fresnel rim halo
  * - Per-fragment analytical compression boxer-brief shorts (vector-sharp waistband & leg hems!)
- * - Softly feathered glowing muscle highlights with crisp selection edge aura
+ * - Muscle highlights cut sharply along their anatomical outlines, with a thin selection rim
  * - Smooth ACES Filmic tone mapping + sRGB gamma output
  */
 const MANNEQUIN_FRAG = /* glsl */ `
@@ -144,11 +156,11 @@ varying vec3 vWorldNormal;
 varying vec3 vWorldPos;
 varying vec3 vObjPos;
 varying float vAo;
-varying vec3 vMuscleColor;
-varying float vMuscleAlpha;
-varying float vMuscleGlow;
-varying float vSelectedMask;
-varying float vGluteWeight;
+varying vec4 vSel;
+varying vec3 vSelColor;
+varying vec3 vRest;
+varying vec3 vRestColor;
+varying float vGluteCover;
 
 vec3 acesToneMap(vec3 x) {
   const float a = 2.51;
@@ -196,17 +208,31 @@ void main() {
   float aoSculpt = mix(0.16, 1.0, pow(clamp(vAo, 0.0, 1.0), 1.85));
   vec3 baseAlbedo = mix(uSkinLight, fabricBase, shortsMask);
 
-  // ── 3. Smooth feathered muscle activity heat + selection highlight ──
+  // ── 3. Muscle activity heat + selection highlight ──
+  // Coverage crosses 0.5 on a muscle's outline: cut it there, about a pixel wide.
+  float aa = clamp(fwidth(vSel.x + vRest.x), 0.02, 0.2);
+  float selCover = smoothstep(0.5 - aa, 0.5 + aa, vSel.x);
+  float restCover = smoothstep(0.5 - aa, 0.5 + aa, vRest.x) * (1.0 - selCover);
+  float selInk = selCover * vSel.y / max(vSel.x, 0.001);
+  float restInk = restCover * vRest.y / max(vRest.x, 0.001);
+  float muscleAlpha = selInk + restInk;
+  vec3 muscleColor =
+    (vSelColor / max(vSel.y, 0.001) * selInk + vRestColor / max(vRest.y, 0.001) * restInk) /
+    max(muscleAlpha, 0.001);
+  float muscleGlow =
+    selCover * vSel.z / max(vSel.x, 0.001) + restCover * vRest.z / max(vRest.x, 0.001);
+  float selected = selCover * clamp(vSel.w / max(vSel.x, 0.001), 0.0, 1.0);
+
   // Front compression shorts & tailored waistband/hem stay 100% pure matte charcoal (zero quad bleed);
   // posterior glutes radiate smoothly inside the glute contours while keeping waistband & hem dark!
-  float gluteInterior = smoothstep(0.32, 0.92, vGluteWeight) * (1.0 - shortsTrim * 0.92);
-  float shortsSuppress = mix(1.0, mix(0.54, 0.24, vSelectedMask), gluteInterior);
-  float effectiveAlpha = clamp(vMuscleAlpha * (1.0 - shortsMask * shortsSuppress), 0.0, 1.0);
-  float effectiveGlow = vMuscleGlow * (1.0 - shortsMask * shortsSuppress);
+  float gluteInterior = smoothstep(0.5 - aa, 0.5 + aa, vGluteCover) * (1.0 - shortsTrim * 0.92);
+  float shortsSuppress = mix(1.0, mix(0.54, 0.24, selected), gluteInterior);
+  float effectiveAlpha = clamp(muscleAlpha * (1.0 - shortsMask * shortsSuppress), 0.0, 1.0);
+  float effectiveGlow = muscleGlow * (1.0 - shortsMask * shortsSuppress);
 
   // Gently subdue neutral skin when a specific muscle is selected so the chosen region commands focus
-  float nonSelectedDim = 1.0 - uHasSelection * (1.0 - vSelectedMask) * (uIsDark > 0.5 ? 0.18 : 0.08);
-  vec3 albedo = mix(baseAlbedo * nonSelectedDim, vMuscleColor, effectiveAlpha);
+  float nonSelectedDim = 1.0 - uHasSelection * (1.0 - selected) * (uIsDark > 0.5 ? 0.18 : 0.08);
+  vec3 albedo = mix(baseAlbedo * nonSelectedDim, muscleColor, effectiveAlpha);
 
   // ── 4. Sculptural 4-point raking studio lighting (carves heroic athletic anatomy on front & back!) ──
   vec3 Lkey = normalize(vec3(0.56, 0.78, 0.44));
@@ -243,23 +269,23 @@ void main() {
   float spec = pow(max(dot(N, Hkey), 0.0), specPower) * specStrength
              + pow(max(dot(N, Hfill), 0.0), specPower * 0.6) * (specStrength * 0.32);
 
-  vec3 specTint = mix(vec3(0.95, 0.98, 1.0), mix(vec3(1.0), vMuscleColor, 0.58), effectiveAlpha);
+  vec3 specTint = mix(vec3(0.95, 0.98, 1.0), mix(vec3(1.0), muscleColor, 0.58), effectiveAlpha);
   vec3 lit = albedo * diffuseLight * muscleDiffuseScale * seamShadow + specTint * spec * aoSculpt;
 
   // ── 5. Signature cool blue-white studio Fresnel rim halo (matching reference silhouette!) ──
   float fresnel = pow(1.0 - NdotV, 2.55);
   float topMask = mix(0.50, 1.0, smoothstep(-0.35, 0.65, N.y));
   float rimAtten = mix(1.0, 0.34, shortsMask) * mix(0.42, 1.0, aoSculpt);
-  vec3 rimTint = mix(uRimColor, mix(uRimColor, vMuscleColor * 1.15, 0.45), effectiveAlpha);
+  vec3 rimTint = mix(uRimColor, mix(uRimColor, muscleColor * 1.15, 0.45), effectiveAlpha);
   lit += rimTint * fresnel * uRimStrength * topMask * rimAtten;
 
   // ── 6. Vivid luminous muscle self-glow + crisp selection edge aura (like reference deltoid glow!) ──
   float sculptPreservation = mix(0.48, 1.0, aoSculpt) * (0.64 + 0.36 * diffKey);
-  lit += vMuscleColor * effectiveGlow * sculptPreservation * (uIsDark > 0.5 ? 0.58 : 0.24);
+  lit += muscleColor * effectiveGlow * sculptPreservation * (uIsDark > 0.5 ? 0.58 : 0.24);
 
-  // Subtle luminous boundary aura hugging the edge of the selected muscle
-  float selEdge = smoothstep(0.06, 0.42, vSelectedMask) * smoothstep(0.94, 0.40, vSelectedMask);
-  float selEdgeBoost = selEdge * (1.0 - shortsMask * 0.80) * (0.34 + 0.16 * uPulse);
+  // Thin luminous rim just inside the outline of the selected muscle
+  float selEdge = selected * (1.0 - smoothstep(0.5 + aa, 0.5 + aa + 0.09, vSel.x));
+  float selEdgeBoost = selEdge * (1.0 - shortsMask * (1.0 - 0.2 * gluteInterior)) * (0.34 + 0.16 * uPulse);
   lit += mix(uRimColor, uAccentLinear, 0.32) * selEdgeBoost * (uIsDark > 0.5 ? 0.72 : 0.28);
 
   // ── 7. Tone-map & encode sRGB ──
@@ -420,7 +446,7 @@ function applyThemeUniforms(rt: SceneRuntime, accentHex: string, isDark: boolean
 /**
  * Real interactive 3D sculptural athletic mannequin rendered via Three.js + Expo GL.
  * Smooth 360° drag rotation with release inertia, anterior/posterior view transitions,
- * barycentric anatomical muscle picking, and feathered studio-lit heat visualization.
+ * barycentric anatomical muscle picking, and studio-lit heat visualization.
  */
 export function MuscleBody3D({
   intensities,

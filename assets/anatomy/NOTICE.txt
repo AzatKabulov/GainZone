@@ -15,8 +15,8 @@ Processing & Anatomical Adaptations for GainZone (scripts/anatomy/build-mannequi
 - Symmetrically simplified to 26,500 triangles (13,252 vertices).
 - Baked 64-ray BVH studio Ambient Occlusion per vertex.
 - Mapped all 13 GainZone ActivityGroupIds (chest, back, shoulders, biceps, triceps,
-  quads, hamstrings, glutes, calves, abs, traps, forearms, adductors) with
-  Laplacian-feathered per-vertex weights for smooth glow transitions and accurate
-  barycentric raycast selection.
+  quads, hamstrings, glutes, calves, abs, traps, forearms, adductors) along
+  anatomical outlines (scripts/anatomy/muscle_regions.py), stored as per-vertex
+  coverage for sharp highlight edges and barycentric raycast selection.
 - Packed into compact quantized GZM2 binary geometry in src/data/anatomyMesh.json
   for fast offline WebGL rendering on iOS, Android, and Web via expo-gl + Three.js.
