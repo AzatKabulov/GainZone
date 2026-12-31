@@ -12,6 +12,10 @@ Outlines live in three unwrapped charts, one side of the body only (mirrored):
   arm    (distance down the arm, angle round it)   0 = front, 90 = outer
   leg    (angle round the leg, height)             0 = front, 90 = outer
 
+The thinner lines that part a muscle into its heads are not stored in the mesh:
+src/lib/mannequinShader.ts draws them per pixel, with the same arm and leg charts.
+Keep the two in step.
+
 Run it to redraw the muscles of an already built mesh (needs only numpy, no
 Blender). Positions, normals, shading and triangles are left byte for byte:
 

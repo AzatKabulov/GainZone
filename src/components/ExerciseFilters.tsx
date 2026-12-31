@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,6 +11,7 @@ import type { MuscleId } from '@/data/muscles';
 import { alpha, fonts, useTheme } from '@/theme';
 import { Backdrop, SheetGrab, SheetModal, SheetPanel, useSheetDrag } from './Backdrop';
 import { EquipIcon } from './EquipIcon';
+import { MusclePicture } from './MusclePicture';
 import { Button, Press, Txt, type IconName } from './ui';
 
 /* ─────────────────────────── filter model ─────────────────────────── */
@@ -207,7 +207,7 @@ function Tile({ f, width, active, count, onPress }: { f: MuscleFilter; width: nu
       }}
     >
       <View style={{ width: 64, height: 64, borderRadius: 32, overflow: 'hidden', backgroundColor: f.icon || !img ? c.bg : '#09090A', alignItems: 'center', justifyContent: 'center' }}>
-        {f.icon || !img ? <Ionicons name={f.icon ?? 'body-outline'} size={28} color={active ? accent : c.textDim} /> : <Image source={img} style={{ width: 64, height: 64 }} contentFit="cover" />}
+        {f.icon || !img ? <Ionicons name={f.icon ?? 'body-outline'} size={28} color={active ? accent : c.textDim} /> : <MusclePicture art={img} style={{ width: 64, height: 64 }} />}
       </View>
       <Text numberOfLines={1} style={{ marginTop: 8, fontFamily: fonts.semibold, fontSize: 13, color: active ? c.text : c.textDim }}>
         {f.label}

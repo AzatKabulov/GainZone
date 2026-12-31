@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { ScrollView, type ScrollViewInstance, type TextInputInstance, View } from 'react-native';
@@ -10,11 +9,12 @@ import { EquipIcon } from '@/components/EquipIcon';
 import { HelperSheet } from '@/components/HelperSheet';
 import { FxHost } from '@/components/FxHost';
 import { FieldLabel, SheetHeader } from '@/components/kit';
+import { MusclePicture } from '@/components/MusclePicture';
 import { PhotoField } from '@/components/PhotoField';
 import { PickCell, PickGrid, PickTile } from '@/components/PickGrid';
 import { Button, EdgeFade, Input, Press, Txt } from '@/components/ui';
 import { EQUIP_NAME, type Equip, type LogType } from '@/data/exerciseTypes';
-import { MUSCLE_ICONS } from '@/data/muscleIcons';
+import { MUSCLE_ICONS, type MuscleArt } from '@/data/muscleIcons';
 import { GROUPS, MUSCLES, type GroupId, type MuscleId } from '@/data/muscles';
 import { haptic } from '@/lib/haptics';
 import { MOVE } from '@/lib/motion';
@@ -24,7 +24,7 @@ import { useFx } from '@/store/fx';
 import { useTheme } from '@/theme';
 
 /** Groups that have no picture of their own borrow the one of a muscle in them. */
-const GROUP_PICTURE: Partial<Record<GroupId, number>> = { ...MUSCLE_ICONS, back: MUSCLE_ICONS.upper_back, legs: MUSCLE_ICONS.quads };
+const GROUP_PICTURE: Partial<Record<GroupId, MuscleArt>> = { ...MUSCLE_ICONS, back: MUSCLE_ICONS.upper_back, legs: MUSCLE_ICONS.quads };
 
 const EQUIPMENT: Equip[] = ['barbell', 'dumbbell', 'cable', 'machine', 'smith', 'ezbar', 'kettlebell', 'band', 'bodyweight', 'other'];
 
@@ -129,7 +129,7 @@ export default function NewExercise() {
               <PickTile label={g.name} on={groupId === g.id} onPress={() => pickGroup(g.id)}>
                 <View style={{ width: 48, height: 48, borderRadius: 24, overflow: 'hidden', backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center' }}>
                   {GROUP_PICTURE[g.id] ? (
-                    <Image source={GROUP_PICTURE[g.id]} style={{ width: 48, height: 48 }} contentFit="cover" />
+                    <MusclePicture art={GROUP_PICTURE[g.id]!} style={{ width: 48, height: 48 }} />
                   ) : (
                     <Ionicons name="heart" size={22} color={accent} />
                   )}

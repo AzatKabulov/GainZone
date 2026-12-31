@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { ScrollView, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
@@ -7,9 +6,10 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MuscleBody3D } from '@/components/MuscleBody3D';
+import { MusclePicture } from '@/components/MusclePicture';
 import { Divider, SheetHeader, Stat, Tag } from '@/components/kit';
 import { Card, Press, ProgressBar, Section, Txt } from '@/components/ui';
-import { MUSCLE_ICONS } from '@/data/muscleIcons';
+import { MUSCLE_ICONS, type MuscleArt } from '@/data/muscleIcons';
 import { dateKey, diffDays } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
 import { MOVE } from '@/lib/motion';
@@ -33,7 +33,7 @@ import { alpha, fonts, useTheme } from '@/theme';
 
 const LEGEND_STEPS = [0, 0.25, 0.5, 0.75, 1];
 
-const TILE_PICTURE: Record<ActivityGroupId, number> = {
+const TILE_PICTURE: Record<ActivityGroupId, MuscleArt> = {
   chest: MUSCLE_ICONS.chest,
   back: MUSCLE_ICONS.upper_back,
   shoulders: MUSCLE_ICONS.shoulders,
@@ -436,7 +436,7 @@ function MuscleTile({
     >
       {/* the pictures are drawn on this near-black */}
       <View style={{ aspectRatio: 1.42, backgroundColor: '#090909' }}>
-        <Image source={TILE_PICTURE[item.id]} style={{ flex: 1 }} contentFit="cover" />
+        <MusclePicture art={TILE_PICTURE[item.id]} style={{ flex: 1 }} />
       </View>
       <View style={{ paddingHorizontal: 12, paddingTop: 10, paddingBottom: 12, gap: 8 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
