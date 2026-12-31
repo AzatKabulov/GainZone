@@ -1,6 +1,5 @@
 import { router } from 'expo-router';
 
-import type { ExerciseDef } from '@/data/exerciseTypes';
 import { patchWorkout, useActive, type ActiveWorkout } from '@/store/active';
 import {
   useData,
@@ -20,19 +19,15 @@ import { exName, getExercise } from './exercise';
 import { haptic } from './haptics';
 import { openMenu } from './menu';
 import { notesOf, withNotes } from './notes';
+import { liftsOf, recordsInOrder, recordText, type Gain } from './progress';
 import { linkWithNext, normalizeSupersets, unlink } from './superset';
 import { skipRest, startRest, warmUpAudio } from './rest';
 import { openWorkout } from './workoutSheet';
 import {
-  e1rm,
-  exerciseRecords,
   exerciseSessions,
   finishedWorkouts,
-  fmtKg,
-  isWorking,
   lastSession,
   previousForSets,
-  topReps,
   workoutTotals,
 } from './stats';
 
@@ -181,6 +176,7 @@ export function replaceExercise(weId: string, exerciseId: string) {
       sets: fresh.sets.length ? fresh.sets : we.sets,
     };
   });
+  refreshRecords(exerciseId);
 }
 
 export function removeExercise(weId: string) {
@@ -271,11 +267,14 @@ export function removeSet(weId: string, setId: string) {
   if (!we || at < 0) return;
   const removed = we.sets[at];
   mapEx(weId, (x) => ({ ...x, sets: x.sets.filter((s) => s.id !== setId) }));
+  refreshRecords(we.exercise_id);
   haptic.light();
   useFx.getState().info('SET DELETED', 'Tap to undo', {
     icon: 'undo',
-    onPress: () =>
-      mapEx(weId, (x) => (x.sets.some((s) => s.id === setId) ? x : { ...x, sets: [...x.sets.slice(0, at), removed, ...x.sets.slice(at)] })),
+    onPress: () => {
+      mapEx(weId, (x) => (x.sets.some((s) => s.id === setId) ? x : { ...x, sets: [...x.sets.slice(0, at), removed, ...x.sets.slice(at)] }));
+      refreshRecords(we.exercise_id);
+    },
   });
 }
 
@@ -284,6 +283,9 @@ export function updateSet(weId: string, setId: string, patch: Partial<SetEntry>)
     ...we,
     sets: we.sets.map((s) => (s.id === setId ? { ...s, ...patch, auto: false } : s)),
   }));
+  // numbers fixed on a ticked set change what it beat
+  const we = useActive.getState().workout?.exercises.find((x) => x.id === weId);
+  if (we?.sets.some((s) => s.id === setId && s.done)) refreshRecords(we.exercise_id);
 }
 
 const TYPE_CYCLE: SetType[] = ['normal', 'warmup', 'drop', 'failure'];
@@ -296,9 +298,8 @@ export function cycleSetType(weId: string, setId: string) {
   }));
 }
 
-/** Tick a set: records PRs, starts the rest timer, and rewards you. */
-/** Tick one set (filling sensible defaults into empty fields) and work out its PRs. No haptics / rest. */
-function markDone(weId: string, setId: string): { done: SetEntry; pr: string[] } | null {
+/** Tick one set (filling sensible defaults into empty fields) and work out its records. No haptics / rest. */
+function markDone(weId: string, setId: string): { done: SetEntry; gains: Gain[] } | null {
   const w = useActive.getState().workout;
   const we = w?.exercises.find((x) => x.id === weId);
   const set = we?.sets.find((s) => s.id === setId);
@@ -313,9 +314,8 @@ function markDone(weId: string, setId: string): { done: SetEntry; pr: string[] }
     if (we.split && !set.reps_r) filled.reps_r = filled.reps ?? set.reps ?? 10;
   }
   const done = { ...set, ...filled, done: true, done_at: nowIso() };
-  const pr = detectPR(we.exercise_id, ex, done, w);
-  mapEx(weId, (x) => ({ ...x, sets: x.sets.map((s) => (s.id === setId ? { ...done, pr, auto: false } : s)) }));
-  return { done, pr };
+  mapEx(weId, (x) => ({ ...x, sets: x.sets.map((s) => (s.id === setId ? { ...done, auto: false } : s)) }));
+  return { done, gains: refreshRecords(we.exercise_id).get(setId) ?? [] };
 }
 
 const hasValue = (s: SetEntry) => !!(s.weight || s.reps || s.reps_r || s.time || s.dist);
@@ -338,6 +338,7 @@ export function completeFilledSets() {
   for (const we of w?.exercises ?? []) for (const s of we.sets) if (!s.done && !s.auto && hasValue(s)) markDone(we.id, s.id);
 }
 
+/** Tick a set: records PRs, starts the rest timer, and rewards you. */
 export function toggleSet(weId: string, setId: string) {
   const w = useActive.getState().workout;
   const we = w?.exercises.find((x) => x.id === weId);
@@ -347,24 +348,16 @@ export function toggleSet(weId: string, setId: string) {
 
   if (set.done) {
     mapEx(weId, (x) => ({ ...x, sets: x.sets.map((s) => (s.id === setId ? { ...s, done: false, pr: [], done_at: null } : s)) }));
+    refreshRecords(we.exercise_id);
     haptic.light();
     return;
   }
 
-  const { done, pr } = markDone(weId, setId)!;
+  const { done, gains } = markDone(weId, setId)!;
 
-  if (pr.length) {
+  if (gains.length) {
     haptic.celebrate();
-    const best = e1rm(done.weight, topReps(done));
-    useFx.getState().info(
-      'NEW PERSONAL RECORD',
-      pr.includes('e1rm')
-        ? `${exName(ex)} — best 1RM ${fmtKg(Math.round(best * 100) / 100)} kg`
-        : pr.includes('weight')
-          ? `${exName(ex)} — heaviest set ${fmtKg(done.weight)} kg`
-          : `${exName(ex)} — most reps: ${topReps(done)}`,
-      { icon: 'trophy', ms: 3800 },
-    );
+    useFx.getState().info('NEW RECORD', `${exName(ex)}: ${recordText(gains[0], ex.type)}`, { icon: 'trophy', ms: 4500 });
   } else {
     haptic.success();
   }
@@ -383,30 +376,27 @@ export function toggleSet(weId: string, setId: string) {
   }
 }
 
-function detectPR(exerciseId: string, ex: ExerciseDef, s: SetEntry, w: ActiveWorkout): PRKind[] {
-  if (s.type === 'warmup' || ex.type === 'time' || ex.type === 'cardio' || ex.type === 'assisted') return [];
-  const sessions = exerciseSessions(history(), exerciseId, w.id);
-  if (!sessions.length) return [];
-  const rec = exerciseRecords(sessions, ex.type);
-  // sets already done today count too
-  for (const we of w.exercises) {
-    if (we.exercise_id !== exerciseId) continue;
-    for (const x of we.sets) {
-      if (!isWorking(x) || x.id === s.id) continue;
-      rec.e1rm = Math.max(rec.e1rm, e1rm(x.weight, topReps(x)));
-      if (topReps(x) > 0) rec.weight = Math.max(rec.weight, x.weight ?? 0);
-      rec.reps = Math.max(rec.reps, topReps(x));
-    }
+/**
+ * Give every ticked set of this exercise its record flags again, so ticking, unticking, deleting or
+ * fixing a number always leaves the trophies on the right sets. Returns what each set beat.
+ */
+function refreshRecords(exerciseId: string): Map<string, Gain[]> {
+  const w = useActive.getState().workout;
+  if (!w) return new Map();
+  const sets = w.exercises.filter((we) => we.exercise_id === exerciseId).flatMap((we) => we.sets);
+  const before = liftsOf(exerciseSessions(history(), exerciseId, w.id));
+  const found = recordsInOrder(sets, before, getExercise(exerciseId).type);
+  const flags = (s: SetEntry): PRKind[] => found.get(s.id)?.map((g) => g.kind) ?? [];
+  const stale = (s: SetEntry) => (s.pr ?? []).join() !== flags(s).join();
+  if (sets.some(stale)) {
+    patchWorkout((cur) => ({
+      ...cur,
+      exercises: cur.exercises.map((we) =>
+        we.exercise_id === exerciseId ? { ...we, sets: we.sets.map((s) => (stale(s) ? { ...s, pr: flags(s) } : s)) } : we,
+      ),
+    }));
   }
-  const out: PRKind[] = [];
-  const e = e1rm(s.weight, topReps(s));
-  if (ex.type === 'bw_reps' && !(s.weight ?? 0)) {
-    if (topReps(s) > rec.reps && rec.reps > 0) out.push('reps');
-    return out;
-  }
-  if (e > rec.e1rm + 0.01 && rec.e1rm > 0) out.push('e1rm');
-  if ((s.weight ?? 0) > rec.weight && rec.weight > 0) out.push('weight');
-  return out;
+  return found;
 }
 
 /* ─────────────────────────── finish ─────────────────────────── */

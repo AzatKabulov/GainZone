@@ -7,6 +7,7 @@ import { DashboardSheet } from '@/components/DashboardSheet';
 import { MetricTile, MiniBars, MiniHeat, MiniLine } from '@/components/MetricTile';
 import { WeeklyCard, type RingSpec } from '@/components/WeeklyCard';
 import { GroupTile } from '@/components/GroupTile';
+import { ProgressSection } from '@/components/ProgressSection';
 import { Empty, IconBtn, Screen, ScreenTitle, Section, TAB_BAR_SPACE } from '@/components/ui';
 import { dateKey, relativeLabel, startOfWeek, todayKey } from '@/lib/date';
 import {
@@ -130,6 +131,7 @@ export default function DashboardScreen() {
                     </View>
                   </>
                 ) : null}
+                {s.id === 'progress' ? <ProgressSection history={history} today={today} /> : null}
                 {s.id === 'habits' ? (
                   <>
                     <Section label="HABITS" style={{ marginBottom: 12 }} />

@@ -163,7 +163,7 @@ function Glyph({ id, on }: { id: string; on: boolean }) {
           ))}
         </View>
       ) : (
-        <Ionicons name="body" size={22} color={col} />
+        <Ionicons name={id === 'progress' ? 'trending-up' : 'body'} size={22} color={col} />
       )}
     </View>
   );

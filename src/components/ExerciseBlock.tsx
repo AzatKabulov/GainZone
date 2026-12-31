@@ -11,6 +11,7 @@ import { openMenu } from '@/lib/menu';
 import { CALM, MOVE } from '@/lib/motion';
 import { earlierNotes, notesOf } from '@/lib/notes';
 import { setPickHandler } from '@/lib/pick';
+import { liftsOf, mergeGains, recordsInOrder, recordText } from '@/lib/progress';
 import { exerciseSessions, finishedWorkouts, fmtKg, fmtReps, previousForSets, progressionHint } from '@/lib/stats';
 import type { SupersetInfo } from '@/lib/superset';
 import { swapSuggestions } from '@/lib/swaps';
@@ -26,6 +27,7 @@ import { ExerciseThumb, mix } from './kit';
 import { Press, Txt } from './ui';
 
 export const KB_ACCESSORY = 'gain-kb';
+const GOLD = '#F5C542';
 export const REST_PRESETS = [0, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300];
 export const fmtRest = (s: number) => (s === 0 ? 'OFF' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
 
@@ -71,6 +73,8 @@ export const ExerciseBlock = memo(function ExerciseBlock({
   const workouts = useData((s) => s.workouts);
   const sessions = useMemo(() => exerciseSessions(finishedWorkouts(workouts), we.exercise_id, workoutId), [workouts, we.exercise_id, workoutId]);
   const prevs = useMemo(() => previousForSets(sessions[0] ?? null, we.sets), [sessions, we.sets]);
+  // what the ticked sets beat, ever
+  const record = useMemo(() => mergeGains([...recordsInOrder(we.sets, liftsOf(sessions), ex.type).values()].flat()), [sessions, we.sets, ex.type]);
   // no history for this exercise yet: no PREVIOUS column, the fields use the width instead
   const showPrev = prevs.some(Boolean);
   const routine = useData((s) => (templateId ? s.templates[templateId] : undefined));
@@ -227,6 +231,23 @@ export const ExerciseBlock = memo(function ExerciseBlock({
         );
       })}
 
+      {record ? (
+        <Animated.View
+          entering={FadeIn.duration(220)}
+          layout={MOVE}
+          accessibilityLiveRegion="polite"
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 16, marginTop: 10, paddingVertical: 11, paddingHorizontal: 14, borderRadius: 16, backgroundColor: alpha(GOLD, 0.12), borderWidth: 1, borderColor: alpha(GOLD, 0.5) }}
+        >
+          <Ionicons name="trophy" size={20} color={GOLD} />
+          <View style={{ flex: 1 }}>
+            <Txt variant="label" color={c.text} style={{ fontSize: 10 }}>
+              NEW RECORD
+            </Txt>
+            <Text style={{ fontFamily: fonts.semibold, fontSize: 14.5, lineHeight: 19, color: c.text, marginTop: 2 }}>{recordText(record, ex.type)}</Text>
+          </View>
+        </Animated.View>
+      ) : null}
+
       <Animated.View layout={MOVE}>
         <Press
           scaleTo={0.98}
@@ -302,9 +323,9 @@ const SetRow = memo(function SetRow({ weId, s, label, prev, ex, split, showPrev 
       <Press
         onPress={setMenu}
         scaleTo={0.9}
-        style={{ width: W.set, height: 40, borderRadius: 14, backgroundColor: isPR ? alpha('#F5C542', 0.18) : s.done ? alpha(accent, 0.18) : c.surface2, alignItems: 'center', justifyContent: 'center' }}
+        style={{ width: W.set, height: 40, borderRadius: 14, backgroundColor: isPR ? alpha(GOLD, 0.18) : s.done ? alpha(accent, 0.18) : c.surface2, alignItems: 'center', justifyContent: 'center' }}
       >
-        {isPR ? <Ionicons name="trophy" size={17} color="#F5C542" /> : <Text style={{ fontFamily: fonts.semibold, fontSize: 17, color: typeColor }}>{label}</Text>}
+        {isPR ? <Ionicons name="trophy" size={17} color={GOLD} /> : <Text style={{ fontFamily: fonts.semibold, fontSize: 17, color: typeColor }}>{label}</Text>}
       </Press>
       {showPrev ? (
         <Press style={{ flex: 1, height: 40, justifyContent: 'center' }} onPress={usePrev} scaleTo={0.97}>
