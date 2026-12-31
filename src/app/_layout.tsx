@@ -13,12 +13,14 @@ import * as SystemUI from 'expo-system-ui';
 import { useEffect, useMemo } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { CrashScreen } from '@/components/CrashScreen';
 import { FxHost } from '@/components/FxHost';
 import { MenuHost } from '@/components/MenuHost';
 import { WorkoutEngine } from '@/components/WorkoutEngine';
 import { useActive } from '@/store/active';
 import { startAuth, useAuth } from '@/store/auth';
 import { useData } from '@/store/data';
+import { useLoadError } from '@/store/loadError';
 import { useSettings } from '@/store/settings';
 import { startSync } from '@/store/sync';
 import { useApplyAppearance, useTheme } from '@/theme';
@@ -27,6 +29,12 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export { CrashScreen as ErrorBoundary } from '@/components/CrashScreen';
 startAuth();
+
+/** Read again whatever could not be read from the phone. */
+async function reload() {
+  useLoadError.setState({ error: null });
+  for (const store of [useData, useActive, useSettings]) if (!store.getState().hydrated) await store.persist.rehydrate();
+}
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
@@ -44,6 +52,7 @@ export default function RootLayout() {
   const authReady = useAuth((s) => s.ready);
   const session = useAuth((s) => s.session);
   const guest = useSettings((s) => s.guest);
+  const loadError = useLoadError((s) => s.error);
   const theme = useTheme();
   useApplyAppearance();
 
@@ -54,8 +63,8 @@ export default function RootLayout() {
   }, [dataReady, authReady]);
 
   useEffect(() => {
-    if (ready) SplashScreen.hideAsync().catch(() => {});
-  }, [ready]);
+    if (ready || loadError) SplashScreen.hideAsync().catch(() => {});
+  }, [ready, loadError]);
 
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(theme.c.bg).catch(() => {});
@@ -77,6 +86,9 @@ export default function RootLayout() {
     };
   }, [theme]);
 
+  if (loadError) {
+    return <CrashScreen error={new Error(`Couldn't read the data saved on this phone, so nothing was changed. ${loadError}`)} retry={reload} />;
+  }
   if (!ready) return null;
 
   const signedIn = !!session || guest;

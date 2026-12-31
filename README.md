@@ -29,7 +29,9 @@ Menus and questions are drawn by the app itself, and every bottom sheet closes b
 - **Local-first.** Every change is written to the phone first (AsyncStorage) and synced to Supabase in the background (push dirty rows, pull changes since a cursor, last-write-wins enforced on both sides). The app works fully offline.
 - **Nothing is ever erased.** Deletes are soft (tombstones + undo). The tables have **no DELETE policy**, so the app physically cannot remove a row, and a trigger archives **every previous version** of every row in `gain_history`.
 - Signing out with unsynced data keeps it on the phone; switching accounts parks the other account's unsynced rows instead of dropping them.
-- One-tap JSON export from *Settings*.
+- If the phone's storage can't be read, the app stops on an error screen and writes nothing, rather than starting empty over your data.
+- A row the database refuses stays on the phone and holds back only itself; everything else still syncs.
+- One-tap JSON export from *Settings*, and **Restore from backup** to read such a file back (it adds what is missing and never replaces newer data). Worth doing now and then: the Supabase free plan has no downloadable backups and pauses a project after about a week without activity (the phone keeps working and uploads after you resume it).
 
 ## Backend
 

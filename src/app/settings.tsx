@@ -8,6 +8,7 @@ import { Platform, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { fmtRest, REST_PRESETS } from '@/components/ExerciseBlock';
+import { parseBackup, pickBackup } from '@/lib/backup';
 import { BUILD } from '@/lib/build';
 import { FxHost } from '@/components/FxHost';
 import { MenuHost } from '@/components/MenuHost';
@@ -52,7 +53,7 @@ export default function SettingsScreen() {
   const saveBasics = () => {
     const h = Number(height.replace(',', '.'));
     const by = Number(birth);
-    saveProfile({ name: name.trim(), height_cm: h > 0 ? h : null, birth_year: by > 1900 ? by : null });
+    saveProfile({ name: name.trim(), height_cm: h > 0 ? h : null, birth_year: by > 1900 && by < 2100 ? by : null });
     settings.set({ name: name.trim() });
   };
 
@@ -85,6 +86,21 @@ export default function SettingsScreen() {
       haptic.success();
     } catch (e) {
       useFx.getState().info('EXPORT FAILED', e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const restoreData = async () => {
+    try {
+      const text = await pickBackup();
+      if (text === null) return;
+      const tables = parseBackup(text);
+      useData.getState().importAll(tables);
+      const count = Object.values(tables.workouts ?? {}).filter((w) => !w.deleted).length;
+      haptic.success();
+      useFx.getState().info('BACKUP RESTORED', `Workouts in the file: ${count}. Anything newer on this phone was kept.`);
+    } catch (e) {
+      haptic.warning();
+      useFx.getState().info('NOT RESTORED', e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -244,6 +260,8 @@ export default function SettingsScreen() {
                         ? 'Sync problem'
                         : sync.status === 'offline'
                           ? 'Offline — will sync later'
+                          : dirtyCount
+                          ? 'Waiting to upload'
                           : 'Backed up to the cloud'}
                 </Txt>
               </View>
@@ -273,6 +291,7 @@ export default function SettingsScreen() {
             </Card>
           )}
           <Button label="EXPORT BACKUP (JSON)" icon="download-outline" variant="outline" small onPress={exportData} style={{ marginTop: 12 }} />
+          <Button label="RESTORE FROM BACKUP" icon="push-outline" variant="outline" small onPress={restoreData} style={{ marginTop: 8 }} />
           {hasDemo ? (
             <Button
               label="REMOVE SAMPLE DATA"

@@ -6,6 +6,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import type { Equip, LogType } from '@/data/exerciseTypes';
 import type { GroupId, MuscleId } from '@/data/muscles';
 import { nowIso, todayKey } from '@/lib/date';
+import { loadFailed } from './loadError';
 
 /**
  * Local-first data store (same architecture as GrindZone).
@@ -399,8 +400,10 @@ export const useData = create<DataState>()(
         cursors: s.cursors,
         ownerId: s.ownerId,
       }),
-      onRehydrateStorage: () => () => {
-        useData.setState({ hydrated: true });
+      onRehydrateStorage: () => (_state, error) => {
+        // never setState after a failed read: it would save the empty store over the real data
+        if (error) loadFailed(error);
+        else useData.setState({ hydrated: true });
       },
     },
   ),

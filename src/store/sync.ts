@@ -41,8 +41,9 @@ export async function syncNow(): Promise<void> {
   running = true;
   useSync.setState({ status: 'syncing', error: null });
   try {
-    await push(userId);
+    const refused = await push(userId);
     await pull();
+    if (refused) throw refused;
     useSync.setState({ status: 'idle', lastSyncedAt: new Date().toISOString() });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
@@ -58,12 +59,39 @@ export async function syncNow(): Promise<void> {
   }
 }
 
-async function push(userId: string) {
+/** A bad value (22…), a broken constraint (23…) or a row that isn't ours (42501): one row is enough to fail a request. */
+const isRowError = (e: { code?: string }) => /^(22|23|42501)/.test(e.code ?? '');
+const asError = (e: { code?: string; message: string }) => new Error(`${e.code ?? ''} ${e.message}`);
+
+/** Upload rows and mark what arrived as clean. */
+async function send<T extends { id: string; updated_at: string }>(table: TableName, rows: T[]) {
+  let sent = rows;
+  let { error } = await supabase.from(REMOTE[table]).upsert(sent, { onConflict: 'id' });
+  if (error?.code === 'PGRST204' && table === 'exercises') {
+    // The database has no `photo` column yet (migration 20261221230000): exercises with a picture
+    // wait on the phone, still dirty, and everything else goes up instead of the whole sync failing.
+    sent = sent.filter((r) => !('photo' in r && r.photo));
+    if (!sent.length) return null;
+    const plain = sent.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'photo')));
+    ({ error } = await supabase.from(REMOTE[table]).upsert(plain, { onConflict: 'id' }));
+  }
+  if (!error) {
+    useData.getState().markClean(
+      table,
+      sent.map((r) => ({ id: r.id, updated_at: r.updated_at })),
+    );
+  }
+  return error;
+}
+
+/** Upload dirty rows. Returns the reason if the database refused some of them (those stay dirty). */
+async function push(userId: string): Promise<Error | null> {
   const byTable: Partial<Record<TableName, string[]>> = {};
   for (const key of Object.keys(useData.getState().dirty)) {
     const [table, id] = key.split(':') as [TableName, string];
     (byTable[table] ??= []).push(id);
   }
+  let refused: Error | null = null;
   for (const table of TABLES) {
     const ids = byTable[table];
     if (!ids?.length) continue;
@@ -73,23 +101,20 @@ async function push(userId: string) {
       .filter(Boolean)
       .map((r) => ({ ...r, user_id: userId }));
     for (let i = 0; i < rows.length; i += 200) {
-      let chunk = rows.slice(i, i + 200);
-      let { error } = await supabase.from(REMOTE[table]).upsert(chunk, { onConflict: 'id' });
-      if (error?.code === 'PGRST204' && table === 'exercises') {
-        // The database has no `photo` column yet (migration 20261221230000): exercises with a picture
-        // wait on the phone, still dirty, and everything else goes up instead of the whole sync failing.
-        chunk = chunk.filter((r) => !('photo' in r && r.photo));
-        if (!chunk.length) continue;
-        const plain = chunk.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'photo')));
-        ({ error } = await supabase.from(REMOTE[table]).upsert(plain, { onConflict: 'id' }));
+      const chunk = rows.slice(i, i + 200);
+      const error = await send(table, chunk);
+      if (!error) continue;
+      if (!isRowError(error)) throw asError(error);
+      // one at a time, so that the row at fault holds back only itself
+      for (const row of chunk) {
+        const e = await send(table, [row]);
+        if (!e) continue;
+        if (!isRowError(e)) throw asError(e);
+        refused ??= asError(e);
       }
-      if (error) throw new Error(`${error.code ?? ''} ${error.message}`);
-      useData.getState().markClean(
-        table,
-        chunk.map((r) => ({ id: r.id, updated_at: r.updated_at })),
-      );
     }
   }
+  return refused;
 }
 
 async function pull() {
@@ -123,10 +148,14 @@ async function bindOwner() {
       if (Object.keys(d.dirty).length) {
         // Another account's rows that never reached the cloud: park them, never drop them.
         const { profile, exercises, templates, workouts, metrics } = d;
-        await AsyncStorage.setItem(
-          `gain-parked-${d.ownerId}`,
-          JSON.stringify({ profile, exercises, templates, workouts, metrics }),
-        ).catch(() => {});
+        try {
+          await AsyncStorage.setItem(
+            `gain-parked-${d.ownerId}`,
+            JSON.stringify({ profile, exercises, templates, workouts, metrics }),
+          );
+        } catch {
+          return; // couldn't park them: leave everything where it is
+        }
       }
       useData.getState().resetFor(userId);
     }

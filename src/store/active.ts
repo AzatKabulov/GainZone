@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import type { WorkoutExercise } from './data';
+import { loadFailed } from './loadError';
 
 /**
  * The workout in progress. Persisted on every change in its own small store,
@@ -38,8 +39,10 @@ export const useActive = create<ActiveState>()(
     version: 1,
     storage: createJSONStorage(() => AsyncStorage),
     partialize: ({ workout, rest }) => ({ workout, rest }),
-    onRehydrateStorage: () => () => {
-      useActive.setState({ hydrated: true });
+    onRehydrateStorage: () => (_state, error) => {
+      // never setState after a failed read: it would save the empty store over the real data
+      if (error) loadFailed(error);
+      else useActive.setState({ hydrated: true });
     },
   }),
 );

@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import type { AccentKey, ThemeMode } from '@/theme/tokens';
+import { loadFailed } from './loadError';
 
 interface SettingsState {
   mode: ThemeMode;
@@ -52,8 +53,10 @@ export const useSettings = create<SettingsState>()(
       name: 'gain-settings',
       storage: createJSONStorage(() => AsyncStorage),
       partialize: ({ hydrated, set, ...rest }) => rest,
-      onRehydrateStorage: () => () => {
-        useSettings.setState({ hydrated: true });
+      onRehydrateStorage: () => (_state, error) => {
+        // never setState after a failed read: it would save the empty store over the real data
+        if (error) loadFailed(error);
+        else useSettings.setState({ hydrated: true });
       },
     },
   ),
