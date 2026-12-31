@@ -7,6 +7,7 @@ import { muscleBreakdown, searchExercises, type ExerciseDef } from '@/data/exerc
 import { EQUIP_NAME, type Equip } from '@/data/exerciseTypes';
 import { GROUPS, MUSCLES } from '@/data/muscles';
 import { useAllExercises, useExName } from '@/lib/exercise';
+import { useRecentExercises } from '@/lib/recent';
 import { bestSet, finishedWorkouts, fmtKg, topReps } from '@/lib/stats';
 import { useData } from '@/store/data';
 import { alpha, useTheme } from '@/theme';
@@ -36,12 +37,7 @@ export function ExerciseList({
   const [equip, setEquip] = useState<Equip | null>(null);
   const [sheet, setSheet] = useState<'muscle' | 'equip' | null>(null);
 
-  const usage = useMemo(() => {
-    const m = new Map<string, number>();
-    const list = finishedWorkouts(workouts);
-    list.forEach((w, wi) => w.exercises.forEach((we) => m.set(we.exercise_id, Math.max(m.get(we.exercise_id) ?? 0, list.length - wi))));
-    return m;
-  }, [workouts]);
+  const recentIds = useRecentExercises();
 
   // last top set per exercise ("60×10"), newest session wins
   const lastTop = useMemo(() => {
@@ -59,24 +55,33 @@ export function ExerciseList({
 
   const items = useMemo<Item[]>(() => {
     const list = searched.filter((e) => matchMuscle(e, muscle) && matchEquip(e, equip));
-    if (q || muscle || equip) {
-      if (!list.length) return [];
-      return [{ kind: 'header' as const, key: 'h-res', label: 'RESULTS', count: list.length }, ...list.map((ex) => ({ kind: 'ex' as const, key: ex.id, ex }))];
-    }
     const out: Item[] = [];
-    const recent = list.filter((e) => usage.has(e.id)).sort((a, b) => (usage.get(b.id) ?? 0) - (usage.get(a.id) ?? 0)).slice(0, 6);
-    if (recent.length) {
-      out.push({ kind: 'header', key: 'h-recent', label: 'RECENT', count: recent.length });
-      for (const ex of recent) out.push({ kind: 'ex', key: `r-${ex.id}`, ex });
+    const add = (key: string, label: string, exs: ExerciseDef[], prefix = '') => {
+      if (!exs.length) return;
+      out.push({ kind: 'header', key, label, count: exs.length });
+      for (const ex of exs) out.push({ kind: 'ex', key: `${prefix}${ex.id}`, ex });
+    };
+    if (q) {
+      add('h-res', 'RESULTS', list);
+      return out;
     }
-    for (const g of GROUPS) {
-      const inG = list.filter((e) => e.group === g.id);
-      if (!inG.length) continue;
-      out.push({ kind: 'header', key: `h-${g.id}`, label: g.name.toUpperCase(), count: inG.length });
-      for (const ex of inG) out.push({ kind: 'ex', key: ex.id, ex });
+    // what you picked lately comes first, within the chosen muscle / equipment too
+    const byId = new Map(list.map((e) => [e.id, e]));
+    const recent = recentIds.flatMap((id) => byId.get(id) ?? []);
+    add('h-recent', 'RECENT', recent, 'r-');
+    if (muscle || equip) {
+      const label = MUSCLE_FILTERS.find((f) => f.id === muscle)?.label ?? (equip ? EQUIP_NAME[equip] : '');
+      add('h-res', `ALL ${label.toUpperCase()}`, list);
+      return out;
     }
+    for (const g of GROUPS)
+      add(
+        `h-${g.id}`,
+        g.name.toUpperCase(),
+        list.filter((e) => e.group === g.id),
+      );
     return out;
-  }, [searched, q, muscle, equip, usage]);
+  }, [searched, q, muscle, equip, recentIds]);
 
   const muscleCount = (id: string | null) => searched.filter((e) => matchMuscle(e, id) && matchEquip(e, equip)).length;
   const equipCount = (e: Equip | null) => searched.filter((x) => matchMuscle(x, muscle) && matchEquip(x, e)).length;

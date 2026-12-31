@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { ScrollView, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
@@ -8,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MuscleBody3D } from '@/components/MuscleBody3D';
 import { Divider, SheetHeader, Stat, Tag } from '@/components/kit';
 import { Card, Press, ProgressBar, Section, Txt } from '@/components/ui';
+import { MUSCLE_ICONS } from '@/data/muscleIcons';
 import { dateKey, diffDays } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
 import { MOVE } from '@/lib/motion';
@@ -21,6 +23,7 @@ import {
   type ActivityGroupId,
   type ActivityGroupStat,
   type ActivityPeriod,
+  type ActivitySubMuscleStat,
 } from '@/lib/muscleActivity';
 import { goBack } from '@/lib/nav';
 import { useStartedWorkouts } from '@/lib/started';
@@ -30,10 +33,26 @@ import { alpha, fonts, useTheme } from '@/theme';
 
 const LEGEND_STEPS = [0, 0.25, 0.5, 0.75, 1];
 
+const TILE_PICTURE: Record<ActivityGroupId, number> = {
+  chest: MUSCLE_ICONS.chest,
+  back: MUSCLE_ICONS.upper_back,
+  shoulders: MUSCLE_ICONS.shoulders,
+  biceps: MUSCLE_ICONS.biceps,
+  triceps: MUSCLE_ICONS.triceps,
+  quads: MUSCLE_ICONS.quads,
+  hamstrings: MUSCLE_ICONS.hamstrings,
+  glutes: MUSCLE_ICONS.glutes,
+  calves: MUSCLE_ICONS.calves,
+  abs: MUSCLE_ICONS.abs,
+  traps: MUSCLE_ICONS.traps,
+  forearms: MUSCLE_ICONS.forearms,
+  adductors: MUSCLE_ICONS.adductors,
+};
+
 /**
  * Dedicated Muscle Activity screen: interactive 3D anatomical body heatmap,
  * Weekly / Monthly period selector, accurate muscle selection details, and
- * full breakdown of completed working sets across major muscle groups.
+ * a two-column grid of tiles with the completed working sets of each muscle group.
  */
 export default function MuscleActivityScreen() {
   const { c, accent, onAccent, isDark } = useTheme();
@@ -74,22 +93,24 @@ export default function MuscleActivityScreen() {
     setPeriod(next);
   }, [period]);
 
-  const handleSelectFromList = useCallback(
+  const openGroup = useCallback(
     (id: ActivityGroupId) => {
       haptic.tap();
-      if (selected === id) {
-        setSelected(null);
-        return;
-      }
       setSelected(id);
       const def = ACTIVITY_GROUP_BY_ID[id];
       rotateTo(def.cameraYaw, def.side);
       scrollRef.current?.scrollTo({ y: 0, animated: true });
     },
-    [selected, rotateTo],
+    [rotateTo],
   );
 
   const maxBar = Math.max(1, summary.maxGroupSets);
+  // two tiles per row
+  const tileRows = summary.groups.reduce<ActivityGroupStat[][]>((rows, item, i) => {
+    if (i % 2) rows[rows.length - 1].push(item);
+    else rows.push([item]);
+    return rows;
+  }, []);
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bgElevated }}>
@@ -353,87 +374,22 @@ export default function MuscleActivityScreen() {
           style={{ marginTop: 24, marginBottom: 12 }}
         />
 
-        <Card style={{ paddingVertical: 4, paddingHorizontal: 14 }}>
-          {summary.groups.map((item, idx) => {
-            const isSel = selected === item.id;
-            const swatch = activityColorHex(item.intensity, accent, isDark);
-            const hasSets = item.sets > 0;
-            const ratio = hasSets ? Math.max(0.06, item.sets / maxBar) : 0;
-
-            return (
-              <Press
-                key={item.id}
-                scaleTo={0.985}
-                onPress={() => handleSelectFromList(item.id)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: isSel }}
-                style={{
-                  paddingVertical: 12,
-                  paddingHorizontal: 8,
-                  marginHorizontal: -8,
-                  borderRadius: 12,
-                  borderTopWidth: idx === 0 || isSel ? 0 : 1,
-                  borderTopColor: c.border,
-                  backgroundColor: isSel ? alpha(accent, 0.1) : 'transparent',
-                }}
-              >
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <View
-                    style={{
-                      width: 9,
-                      height: 9,
-                      borderRadius: 5,
-                      backgroundColor: swatch,
-                      borderWidth: hasSets ? 0 : 1,
-                      borderColor: c.borderStrong,
-                    }}
-                  />
-                  <View style={{ flex: 1 }}>
-                    <Txt
-                      variant="title"
-                      color={isSel ? accent : hasSets ? c.text : c.textDim}
-                      style={{ fontSize: 15 }}
-                    >
-                      {item.def.name}
-                    </Txt>
-                  </View>
-
-                  <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 5 }}>
-                    <Text
-                      style={{
-                        fontFamily: fonts.monoBold,
-                        fontSize: 13.5,
-                        color: hasSets ? c.text : c.textFaint,
-                        fontVariant: ['tabular-nums'],
-                      }}
-                    >
-                      {fmtSets(item.sets)}
-                    </Text>
-                    <Text
-                      style={{
-                        fontFamily: fonts.mono,
-                        fontSize: 10,
-                        letterSpacing: 1,
-                        color: hasSets ? c.textDim : c.textFaint,
-                      }}
-                    >
-                      {item.sets === 1 ? 'SET' : 'SETS'}
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={{ marginTop: 8, marginLeft: 19 }}>
-                  <ProgressBar
-                    value={ratio}
-                    height={4}
-                    color={hasSets ? swatch : c.surface3}
-                    track={isDark ? c.surface3 : c.surface2}
-                  />
-                </View>
-              </Press>
-            );
-          })}
-        </Card>
+        <View style={{ gap: 10 }}>
+          {tileRows.map((row) => (
+            <View key={row[0].id} style={{ flexDirection: 'row', gap: 10 }}>
+              {row.map((item) => (
+                <MuscleTile
+                  key={item.id}
+                  item={item}
+                  selected={selected === item.id}
+                  ratio={item.sets > 0 ? Math.max(0.06, item.sets / maxBar) : 0}
+                  onPress={openGroup}
+                />
+              ))}
+              {row.length === 1 ? <View style={{ flex: 1 }} /> : null}
+            </View>
+          ))}
+        </View>
 
         <Txt
           variant="label"
@@ -443,6 +399,122 @@ export default function MuscleActivityScreen() {
           WORKING SETS ONLY · WARM-UPS EXCLUDED
         </Txt>
       </ScrollView>
+    </View>
+  );
+}
+
+/* ─────────────────────────── Muscle group tile ─────────────────────────── */
+
+function MuscleTile({
+  item,
+  selected,
+  ratio,
+  onPress,
+}: {
+  item: ActivityGroupStat;
+  selected: boolean;
+  ratio: number;
+  onPress: (id: ActivityGroupId) => void;
+}) {
+  const { c, accent, isDark } = useTheme();
+  const hasSets = item.sets > 0;
+  return (
+    <Press
+      scaleTo={0.97}
+      onPress={() => onPress(item.id)}
+      accessibilityRole="button"
+      accessibilityLabel={`${item.def.name}, ${fmtSets(item.sets)} sets`}
+      accessibilityState={{ selected }}
+      style={{
+        flex: 1,
+        borderRadius: 18,
+        overflow: 'hidden',
+        backgroundColor: selected ? alpha(accent, 0.1) : c.surface,
+        borderWidth: 1,
+        borderColor: selected ? alpha(accent, 0.7) : c.border,
+      }}
+    >
+      {/* the pictures are drawn on this near-black */}
+      <View style={{ aspectRatio: 1.42, backgroundColor: '#090909' }}>
+        <Image source={TILE_PICTURE[item.id]} style={{ flex: 1 }} contentFit="cover" />
+      </View>
+      <View style={{ paddingHorizontal: 12, paddingTop: 10, paddingBottom: 12, gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Txt
+            variant="title"
+            color={selected ? accent : hasSets ? c.text : c.textDim}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+            style={{ flex: 1, fontSize: 14.5 }}
+          >
+            {item.def.name}
+          </Txt>
+          <SetCount sets={item.sets} />
+        </View>
+        <ProgressBar
+          value={ratio}
+          height={4}
+          color={hasSets ? activityColorHex(item.intensity, accent, isDark) : c.surface3}
+          track={isDark ? c.surface3 : c.surface2}
+        />
+      </View>
+    </Press>
+  );
+}
+
+function SetCount({ sets }: { sets: number }) {
+  const { c } = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
+      <Text
+        style={{
+          fontFamily: fonts.monoBold,
+          fontSize: 13.5,
+          color: sets > 0 ? c.text : c.textFaint,
+          fontVariant: ['tabular-nums'],
+        }}
+      >
+        {fmtSets(sets)}
+      </Text>
+      <Text style={{ fontFamily: fonts.mono, fontSize: 9.5, letterSpacing: 1, color: sets > 0 ? c.textDim : c.textFaint }}>
+        {sets === 1 ? 'SET' : 'SETS'}
+      </Text>
+    </View>
+  );
+}
+
+/* ─────────────────────────── Upper / mid / lower (and other parts) ─────────────────────────── */
+
+function PartBreakdown({ parts }: { parts: ActivitySubMuscleStat[] }) {
+  const { c, accent, isDark } = useTheme();
+  const max = Math.max(1, ...parts.map((p) => p.sets));
+  return (
+    <View style={{ marginTop: 14, gap: 12 }}>
+      {parts.map((part) => (
+        <View key={part.id}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+            <Txt variant="title" color={part.sets > 0 ? c.text : c.textDim} style={{ flex: 1, fontSize: 14.5 }}>
+              {part.name}
+            </Txt>
+            <SetCount sets={part.sets} />
+          </View>
+          <ProgressBar
+            value={part.sets > 0 ? Math.max(0.06, part.sets / max) : 0}
+            height={5}
+            color={accent}
+            track={isDark ? c.surface3 : c.surface2}
+          />
+          {part.exercises.length > 0 ? (
+            <Txt variant="small" color={c.textDim} numberOfLines={2} style={{ fontSize: 12, marginTop: 5 }}>
+              {part.exercises.map((e) => e.name).join(' · ')}
+            </Txt>
+          ) : null}
+        </View>
+      ))}
+      <Txt variant="label" color={c.textFaint} style={{ fontSize: 9 }}>
+        A SET COUNTS ½ FOR A PART THAT ONLY HELPS
+      </Txt>
     </View>
   );
 }
@@ -578,6 +650,10 @@ function SelectedMusclePanel({
           {stat.def.latin}
         </Txt>
 
+        {/* how much each part got (e.g. Upper / Mid / Lower Chest): first, so it shows without scrolling */}
+        {stat.subMuscles.length > 0 ? <PartBreakdown parts={stat.subMuscles} /> : null}
+        {stat.subMuscles.length > 0 ? <Divider style={{ marginTop: 12 }} /> : null}
+
         <View style={{ flexDirection: 'row', marginTop: 16 }}>
           <Stat
             label="WORKING SETS"
@@ -596,33 +672,6 @@ function SelectedMusclePanel({
           {roleBreakdown}
           {stat.sessions > 0 ? ` · ${stat.sessions} ${stat.sessions === 1 ? 'SESSION' : 'SESSIONS'}` : ''}
         </Txt>
-
-        {/* Sub-muscle breakdown when applicable (e.g. Upper / Mid / Lower Chest) */}
-        {stat.subMuscles.length > 0 ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
-            {stat.subMuscles.map((sm) => (
-              <View
-                key={sm.id}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 6,
-                  paddingHorizontal: 9,
-                  height: 26,
-                  borderRadius: 8,
-                  backgroundColor: c.surface2,
-                  borderWidth: 1,
-                  borderColor: c.border,
-                }}
-              >
-                <Text style={{ fontFamily: fonts.medium, fontSize: 11.5, color: c.text }}>{sm.name}</Text>
-                <Text style={{ fontFamily: fonts.monoBold, fontSize: 10.5, color: accent }}>
-                  {fmtSets(sm.sets)}
-                </Text>
-              </View>
-            ))}
-          </View>
-        ) : null}
 
         {/* Exercises contributing to this muscle group during the period */}
         {stat.exercises.length > 0 ? (

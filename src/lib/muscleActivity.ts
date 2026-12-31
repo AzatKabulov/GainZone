@@ -215,6 +215,8 @@ export interface ActivitySubMuscleStat {
   sets: number;
   primarySets: number;
   secondarySets: number;
+  /** What trained this part, most sets first. */
+  exercises: { exerciseId: string; name: string; sets: number }[];
 }
 
 export interface ActivityGroupStat {
@@ -236,6 +238,7 @@ export interface ActivityGroupStat {
   intensity: number;
   level: ActivityLevel;
   exercises: ActivityExerciseContribution[];
+  /** Every part of a multi-part group (upper / mid / lower chest), trained or not; empty otherwise. */
   subMuscles: ActivitySubMuscleStat[];
 }
 
@@ -362,7 +365,7 @@ export function computeMuscleActivity(
   for (const def of ACTIVITY_GROUPS) {
     const subMap = new Map<MuscleId, ActivitySubMuscleStat>();
     for (const mid of def.muscles) {
-      subMap.set(mid, { id: mid, name: MUSCLES[mid].en, sets: 0, primarySets: 0, secondarySets: 0 });
+      subMap.set(mid, { id: mid, name: MUSCLES[mid].en, sets: 0, primarySets: 0, secondarySets: 0, exercises: [] });
     }
     accByGroup.set(def.id, {
       sets: 0,
@@ -466,6 +469,10 @@ export function computeMuscleActivity(
             sub.sets = roundHalf(sub.sets + workingCount * subCredit);
             if (subCredit === 1) sub.primarySets += workingCount;
             else sub.secondarySets += workingCount;
+
+            const part = sub.exercises.find((e) => e.exerciseId === we.exercise_id);
+            if (part) part.sets = roundHalf(part.sets + workingCount * subCredit);
+            else sub.exercises.push({ exerciseId: we.exercise_id, name: exLabel, sets: workingCount * subCredit });
           }
         }
       }
@@ -502,10 +509,9 @@ export function computeMuscleActivity(
       (a, b) => b.effectiveSets - a.effectiveSets || b.workingSets - a.workingSets,
     );
 
-    const subMuscles =
-      def.muscles.length > 1
-        ? [...acc.subMap.values()].filter((sm) => sm.sets > 0).sort((a, b) => b.sets - a.sets)
-        : [];
+    // kept in anatomical order (upper → mid → lower) so the parts don't jump around
+    const subMuscles = def.muscles.length > 1 ? [...acc.subMap.values()] : [];
+    for (const sm of subMuscles) sm.exercises.sort((a, b) => b.sets - a.sets);
 
     const stat: ActivityGroupStat = {
       id: def.id,
