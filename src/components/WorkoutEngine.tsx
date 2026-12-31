@@ -8,7 +8,7 @@ import { useFx } from '@/store/fx';
 import { useSettings } from '@/store/settings';
 
 /**
- * Invisible: drives the rest timer while the app is open (chime + haptics + toast when it ends)
+ * Invisible: drives the rest timer while the app is open (haptics + toast when it ends)
  * and keeps the screen on during a workout.
  */
 export function WorkoutEngine() {

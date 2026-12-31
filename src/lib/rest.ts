@@ -9,11 +9,16 @@ import { haptic } from './haptics';
 /**
  * Rest timer between sets.
  * Stores an absolute `endsAt`, so it stays exact when the app is in the background or the
- * phone is locked. A local notification (with sound) is scheduled for the end; while the
- * app is open the in-app engine plays a chime + haptics instead.
+ * phone is locked. A local notification is scheduled for the end and rings with the phone's
+ * default alert sound, whether the app is open or not — apps can't pick a system sound by
+ * name, so which one that is (e.g. Milestone) is chosen in iOS Settings. If there is no
+ * notification (not allowed), the app plays its own beep while open.
  */
 
-let notifId: string | null = null;
+const NOTIF_ID = 'rest-over';
+/** The `endsAt` the pending notification will ring for. */
+let ringsAt: number | null = null;
+let queue: Promise<void> = Promise.resolve();
 let handlerReady = false;
 let player: AudioPlayer | null = null;
 let audioReady = false;
@@ -23,10 +28,10 @@ function setupHandler() {
   handlerReady = true;
   Notifications.setNotificationHandler({
     handleNotification: async () => ({
-      // in the foreground the app shows its own alert and plays its own chime
+      // in the foreground the app shows its own alert: the notification only brings the sound
       shouldShowBanner: false,
-      shouldShowList: true,
-      shouldPlaySound: false,
+      shouldShowList: false,
+      shouldPlaySound: true,
       shouldSetBadge: false,
     }),
   });
@@ -46,31 +51,33 @@ export async function ensureNotificationPermission(): Promise<boolean> {
   }
 }
 
-async function cancelNotif() {
+/**
+ * Make the pending notification match the running rest. The calls are queued, so a quick skip or
+ * +15 can't leave an old one behind to ring at the wrong time.
+ */
+function syncNotif() {
   if (Platform.OS === 'web') return;
-  const id = notifId;
-  notifId = null;
-  if (id) await Notifications.cancelScheduledNotificationAsync(id).catch(() => {});
-}
-
-async function scheduleNotif(at: number, label: string) {
-  if (Platform.OS === 'web') return;
-  await cancelNotif();
-  if (!(await ensureNotificationPermission())) return;
-  if (at <= Date.now() + 1000) return;
-  try {
-    notifId = await Notifications.scheduleNotificationAsync({
-      content: {
-        title: 'REST OVER',
-        body: `Next set — ${label}`,
-        sound: useSettings.getState().sound ? 'default' : undefined,
-        interruptionLevel: 'timeSensitive',
-      },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(at) },
-    });
-  } catch {
-    // Notifications are a bonus; the in-app timer still works without them.
-  }
+  queue = queue
+    .then(async () => {
+      ringsAt = null;
+      await Notifications.cancelScheduledNotificationAsync(NOTIF_ID);
+      const r = useActive.getState().rest;
+      if (!r || !(await ensureNotificationPermission()) || r.endsAt <= Date.now() + 300) return;
+      await Notifications.scheduleNotificationAsync({
+        identifier: NOTIF_ID,
+        content: {
+          title: 'REST OVER',
+          body: `Next set — ${r.label}`,
+          // `false` for silence: with no value at all iOS still plays the sound
+          sound: useSettings.getState().sound ? 'default' : false,
+          interruptionLevel: 'timeSensitive',
+        },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(r.endsAt) },
+      });
+      ringsAt = r.endsAt;
+    })
+    // notifications are a bonus: the in-app timer still works without them
+    .catch(() => {});
 }
 
 export function startRest(seconds: number, weId: string, label: string) {
@@ -80,7 +87,7 @@ export function startRest(seconds: number, weId: string, label: string) {
   }
   const endsAt = Date.now() + seconds * 1000;
   useActive.setState({ rest: { id: Date.now(), endsAt, total: seconds, weId, label } });
-  void scheduleNotif(endsAt, label);
+  syncNotif();
 }
 
 export function adjustRest(delta: number) {
@@ -88,12 +95,12 @@ export function adjustRest(delta: number) {
   if (!r) return;
   const endsAt = Math.max(Date.now() + 1000, r.endsAt + delta * 1000);
   useActive.setState({ rest: { ...r, endsAt, total: Math.max(1, r.total + delta) } });
-  void scheduleNotif(endsAt, r.label);
+  syncNotif();
 }
 
 export function skipRest() {
   useActive.setState({ rest: null });
-  void cancelNotif();
+  syncNotif();
 }
 
 async function prepareAudio() {
@@ -113,14 +120,7 @@ export function warmUpAudio() {
   void prepareAudio();
 }
 
-/** Called by the engine when the countdown reaches zero while the app is open. */
-export async function restFinishedInApp() {
-  useActive.setState({ rest: null });
-  void cancelNotif();
-  haptic.success();
-  setTimeout(() => haptic.heavy(), 220);
-  setTimeout(() => haptic.heavy(), 440);
-  if (!useSettings.getState().sound) return;
+async function playBeep() {
   await prepareAudio();
   try {
     if (player) {
@@ -132,11 +132,22 @@ export async function restFinishedInApp() {
   }
 }
 
-/** Rest ended while the app was in the background: the notification already rang. */
+/** Called by the engine when the countdown reaches zero while the app is open. */
+export async function restFinishedInApp() {
+  const r = useActive.getState().rest;
+  // the pending notification is left alone: its sound is the alert
+  useActive.setState({ rest: null });
+  haptic.success();
+  setTimeout(() => haptic.heavy(), 220);
+  setTimeout(() => haptic.heavy(), 440);
+  if (useSettings.getState().sound && r && ringsAt !== r.endsAt) await playBeep();
+}
+
+/** On start and on return to the app: a rest that ended meanwhile has already rung. */
 export function clearExpiredRest() {
   const r = useActive.getState().rest;
-  if (r && r.endsAt <= Date.now()) {
-    useActive.setState({ rest: null });
-    notifId = null;
-  }
+  if (!r) return;
+  if (r.endsAt <= Date.now()) useActive.setState({ rest: null });
+  // restored after the app was closed: set its notification again, so we know one is waiting
+  else if (ringsAt !== r.endsAt) syncNotif();
 }

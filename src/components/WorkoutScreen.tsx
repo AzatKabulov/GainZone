@@ -32,6 +32,10 @@ import { useData } from '@/store/data';
 import { useFx } from '@/store/fx';
 import { fonts, useTheme } from '@/theme';
 
+// Gestures run on the UI thread, and worklets can't copy `Keyboard` (a class instance) over there: it
+// arrives as undefined and `Keyboard.dismiss` takes the whole app down. So they get a plain function.
+const hideKeyboard = () => Keyboard.dismiss();
+
 /**
  * Holds the workout page over the tabs (see lib/workoutSheet). It sits inside the tabs' screen, so
  * everything opened from the workout (picker, exercise, finish) lands on top of it on every platform.
@@ -115,7 +119,7 @@ function WorkoutScreen() {
     failOffsetX: [-30, 30],
     onActivate: () => {
       'worklet';
-      scheduleOnRN(Keyboard.dismiss);
+      scheduleOnRN(hideKeyboard);
     },
     onUpdate: (e) => {
       'worklet';
