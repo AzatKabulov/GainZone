@@ -5,23 +5,24 @@ import { Platform, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 
 import type { ExerciseDef } from '@/data/exerciseTypes';
-import { LOG_COLS, exName, useExercise } from '@/lib/exercise';
+import { LOG_COLS, useExercise, useExName } from '@/lib/exercise';
 import { haptic } from '@/lib/haptics';
 import { openMenu } from '@/lib/menu';
 import { CALM, MOVE } from '@/lib/motion';
 import { earlierNotes, notesOf } from '@/lib/notes';
 import { setPickHandler } from '@/lib/pick';
-import { liftsOf, mergeGains, recordsInOrder, recordText } from '@/lib/progress';
-import { exerciseSessions, finishedWorkouts, fmtKg, fmtReps, previousForSets, progressionHint } from '@/lib/stats';
+import { liftsOf, mergeGains, plateauDays, plateauOf, recordsInOrder, recordText } from '@/lib/progress';
+import { counts, exerciseSessions, finishedWorkouts, fmtKg, fmtReps, previousForSets, progressionHint } from '@/lib/stats';
 import type { SupersetInfo } from '@/lib/superset';
 import { swapSuggestions } from '@/lib/swaps';
-import { addSet, addWarmups, removeExercise, removeSet, replaceExercise, setSplit, setSuperset, toggleSet, updateSet } from '@/lib/workout';
+import { addSet, addWarmups, removeExercise, removeSet, replaceExercise, setSplit, setSuperset, toggleCounted, toggleSet, updateSet } from '@/lib/workout';
 import { useData, type SetEntry, type WorkoutExercise } from '@/store/data';
 import { useFx } from '@/store/fx';
 import { alpha, fonts, useTheme } from '@/theme';
 import { fmtRestLong } from './RestSheet';
 import { NOTE_ICON, NoteLines } from './Notes';
 import { NumberField } from './NumberField';
+import { PlateauCard } from './PlateauCard';
 import { SwipeDelete } from './SwipeDelete';
 import { ExerciseThumb, mix } from './kit';
 import { Press, Txt } from './ui';
@@ -72,9 +73,13 @@ export const ExerciseBlock = memo(function ExerciseBlock({
   const ex = useExercise(we.exercise_id);
   const workouts = useData((s) => s.workouts);
   const sessions = useMemo(() => exerciseSessions(finishedWorkouts(workouts), we.exercise_id, workoutId), [workouts, we.exercise_id, workoutId]);
-  const prevs = useMemo(() => previousForSets(sessions[0] ?? null, we.sets), [sessions, we.sets]);
+  const exName = useExName();
+  // days marked "don't count" keep their notes, but nothing is compared with them
+  const past = useMemo(() => sessions.filter(({ we: x }) => counts(x)), [sessions]);
+  const off = !counts(we);
+  const prevs = useMemo(() => previousForSets(past[0] ?? null, we.sets), [past, we.sets]);
   // what the ticked sets beat, ever
-  const record = useMemo(() => mergeGains([...recordsInOrder(we.sets, liftsOf(sessions), ex.type).values()].flat()), [sessions, we.sets, ex.type]);
+  const record = useMemo(() => (off ? null : mergeGains([...recordsInOrder(we.sets, liftsOf(past), ex.type).values()].flat())), [off, past, we.sets, ex.type]);
   // no history for this exercise yet: no PREVIOUS column, the fields use the width instead
   const showPrev = prevs.some(Boolean);
   const routine = useData((s) => (templateId ? s.templates[templateId] : undefined));
@@ -112,6 +117,7 @@ export const ExerciseBlock = memo(function ExerciseBlock({
         : []),
       ...(canLinkNext ? [{ label: 'Superset with next exercise', onPress: () => setSuperset(we.id, true) }] : []),
       ...(superset ? [{ label: 'Remove from superset', onPress: () => setSuperset(we.id, false) }] : []),
+      { label: off ? 'Count this day again' : "Don't count today (other gym)", onPress: () => toggleCounted(we.id) },
       ...(count > 1 ? [{ label: 'Reorder exercises', onPress: onReorder }] : []),
       { label: 'Remove exercise', destructive: true, onPress: () => removeExercise(we.id) },
     ]);
@@ -124,13 +130,16 @@ export const ExerciseBlock = memo(function ExerciseBlock({
 
   // progression hint: target = the routine's planned reps (first working set), else 10
   const planned = routine?.exercises.find((e) => e.exercise_id === we.exercise_id)?.sets.find((x) => x.type !== 'warmup')?.reps;
-  const hint = progressionHint(sessions[0] ?? null, ex, planned || 10);
+  const hint = off ? null : progressionHint(past[0] ?? null, ex, planned || 10);
   const open = we.sets.filter((x) => !x.done && x.type !== 'warmup');
   const showHint = !!hint && !we.sets.some((x) => x.done) && open.some((x) => (x.weight ?? 0) < hint.weight);
-  const applyHint = () => {
-    if (!hint) return;
+  // no progress for a while: say so, with something to try ("go up" comes first)
+  const stuck = useMemo(() => (off ? null : plateauOf(ex, plateauDays(past), Date.parse(startedAt))), [off, ex, past, startedAt]);
+  const showStuck = !!stuck && !showHint && !we.sets.some((x) => x.done);
+  const canUseStuck = !!stuck && stuck.weight !== null && open.some((x) => x.weight !== stuck.weight);
+  const applyWeight = (weight: number) => {
     haptic.tap();
-    for (const x of open) updateSet(we.id, x.id, { weight: hint.weight });
+    for (const x of open) updateSet(we.id, x.id, { weight });
   };
 
   return (
@@ -163,10 +172,11 @@ export const ExerciseBlock = memo(function ExerciseBlock({
       </View>
 
       {/* Rest / Note buttons */}
-      <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 16, marginTop: 12 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 16, marginTop: 12 }}>
         <Chip icon="timer-outline" label={`Rest: ${we.rest ? fmtRestLong(we.rest) : 'OFF'}`} active={we.rest > 0} onPress={() => onRest(we.id)} />
         <Chip icon={NOTE_ICON} label="Add note" active={notes.length > 0} onPress={() => onNote(we.id)} />
         {split ? <Chip icon="git-compare-outline" label="L / R" active onPress={() => setSplit(we.id, false)} /> : null}
+        {off ? <Chip icon="eye-off-outline" label="Not counted" active onPress={() => toggleCounted(we.id)} /> : null}
       </View>
 
       <View style={{ paddingHorizontal: 16 }}>
@@ -175,7 +185,7 @@ export const ExerciseBlock = memo(function ExerciseBlock({
 
       {showHint && hint ? (
         <Press
-          onPress={applyHint}
+          onPress={() => applyWeight(hint.weight)}
           scaleTo={0.98}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 16, marginTop: 12, paddingVertical: 11, paddingHorizontal: 14, borderRadius: 16, backgroundColor: alpha(accent, 0.1), borderWidth: 1, borderColor: alpha(accent, 0.4) }}
         >
@@ -188,6 +198,10 @@ export const ExerciseBlock = memo(function ExerciseBlock({
           </View>
           <Text style={{ fontFamily: fonts.display, fontSize: 16, letterSpacing: 1.2, color: accent, marginTop: 2 }}>APPLY</Text>
         </Press>
+      ) : null}
+
+      {showStuck && stuck ? (
+        <PlateauCard p={stuck} onApply={canUseStuck && stuck.weight !== null ? () => applyWeight(stuck.weight!) : undefined} style={{ marginHorizontal: 16, marginTop: 12 }} />
       ) : null}
 
       {/* table header */}

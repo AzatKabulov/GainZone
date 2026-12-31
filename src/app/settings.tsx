@@ -21,7 +21,7 @@ import { confirm, openMenu } from '@/lib/menu';
 import { saveProfile, useProfile } from '@/lib/profile';
 import { ensureNotificationPermission } from '@/lib/rest';
 import { useAuth } from '@/store/auth';
-import { useData } from '@/store/data';
+import { allTables, useData } from '@/store/data';
 import { useFx } from '@/store/fx';
 import { useSettings } from '@/store/settings';
 import { signOut, syncNow, useSync } from '@/store/sync';
@@ -36,7 +36,7 @@ const GOALS = [
 ] as const;
 
 export default function SettingsScreen() {
-  const { c, accent, isDark } = useTheme();
+  const { c, accent, onAccent, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const settings = useSettings();
   const session = useAuth((s) => s.session);
@@ -63,11 +63,7 @@ export default function SettingsScreen() {
       app: 'GainZone',
       exported_at: new Date().toISOString(),
       version: 1,
-      profile: d.profile,
-      exercises: d.exercises,
-      templates: d.templates,
-      workouts: d.workouts,
-      metrics: d.metrics,
+      ...allTables(d),
     };
     const json = JSON.stringify(payload, null, 1);
     try {
@@ -184,6 +180,27 @@ export default function SettingsScreen() {
             </Row>
             <Row icon="copy-outline" title="Prefill last values" sub="Fields start with what you did last time">
               <Toggle value={settings.prefill} onChange={(v) => settings.set({ prefill: v })} />
+            </Row>
+            <Row icon="language-outline" title="Exercise names" sub="Search finds both languages">
+              <View style={{ flexDirection: 'row', backgroundColor: c.surface2, borderRadius: 11, padding: 3, borderWidth: 1, borderColor: c.border }}>
+                {(['en', 'ru'] as const).map((l) => {
+                  const on = settings.exLang === l;
+                  return (
+                    <Press
+                      key={l}
+                      tapHaptic
+                      scaleTo={0.94}
+                      onPress={() => settings.set({ exLang: l })}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: on }}
+                      accessibilityLabel={l === 'en' ? 'English exercise names' : 'Russian exercise names'}
+                      style={{ height: 30, paddingHorizontal: 12, borderRadius: 8, justifyContent: 'center', backgroundColor: on ? accent : 'transparent' }}
+                    >
+                      <Text style={{ fontFamily: fonts.mono, fontSize: 11.5, letterSpacing: 0.6, color: on ? onAccent : c.textDim }}>{l === 'en' ? 'EN' : 'РУС'}</Text>
+                    </Press>
+                  );
+                })}
+              </View>
             </Row>
             <Row icon="sunny-outline" title="Keep screen on" sub="During a workout">
               <Toggle value={settings.keepAwake} onChange={(v) => settings.set({ keepAwake: v })} />

@@ -120,7 +120,7 @@ export function warmUpAudio() {
   void prepareAudio();
 }
 
-async function playBeep() {
+export async function playBeep() {
   await prepareAudio();
   try {
     if (player) {

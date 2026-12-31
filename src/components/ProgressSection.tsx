@@ -7,8 +7,7 @@ import { ExerciseThumb } from '@/components/kit';
 import { Card, Press, Section, Txt } from '@/components/ui';
 import { addDays, dateKey, relativeLabel } from '@/lib/date';
 import { getExercise, useExName } from '@/lib/exercise';
-import { liftText, progressSince, type ExerciseProgress } from '@/lib/progress';
-import { fmtKg } from '@/lib/stats';
+import { gainBadge, gainText, progressSince, type ExerciseProgress } from '@/lib/progress';
 import { openWorkout } from '@/lib/workoutSheet';
 import type { Workout } from '@/store/data';
 import { alpha, fonts, useTheme } from '@/theme';
@@ -22,10 +21,7 @@ const sets = (n: number) => `${n} SET${n === 1 ? '' : 'S'}`;
 /** What went up: '+2.5 KG', '+2 REPS', 'STRONGER' or '+1 SET'. */
 function badge(p: ExerciseProgress): string {
   const r = p.record;
-  if (!r) return `+${sets(p.sets!.to - p.sets!.from)}`;
-  if (r.kind === 'weight') return `+${fmtKg(Math.round((r.to.weight - r.from.weight) * 100) / 100)} KG`;
-  if (r.kind === 'reps') return `+${r.to.reps - r.from.reps} REP${r.to.reps - r.from.reps === 1 ? '' : 'S'}`;
-  return 'STRONGER';
+  return r ? gainBadge(r, getExercise(p.exerciseId).type) : `+${sets(p.sets!.to - p.sets!.from)}`;
 }
 
 /** The exercises that went up in the last 7 days, two square tiles in a row. */
@@ -73,8 +69,8 @@ function Tile({ p }: { p: ExerciseProgress }) {
   const ex = getExercise(p.exerciseId);
   const r = p.record;
   const color = r ? GOLD : c.success;
-  const now = r ? liftText(r.to, ex.type) : sets(p.sets!.to);
-  const was = r ? liftText(r.from, ex.type) : sets(p.sets!.from);
+  const now = r ? gainText(r.to, r.kind, ex.type) : sets(p.sets!.to);
+  const was = r ? gainText(r.from, r.kind, ex.type) : sets(p.sets!.from);
   // the running workout has no page of its own yet: open the workout itself
   const open = () => (p.workout.ended_at ? router.push(`/session/${p.workout.id}`) : openWorkout());
 

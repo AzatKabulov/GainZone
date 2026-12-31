@@ -27,6 +27,12 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
   },
 });
 
+/** A throwaway client that keeps nothing on the device: resetting a password must not touch the current login. */
+export const temporaryClient = () =>
+  createClient(SUPABASE_URL, SUPABASE_KEY, {
+    auth: { storageKey: 'gain-password-reset', persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+
 // Only refresh the session while the app is in the foreground.
 if (Platform.OS !== 'web') {
   AppState.addEventListener('change', (state) => {

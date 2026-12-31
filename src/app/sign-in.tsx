@@ -5,19 +5,29 @@ import { ScrollView, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, Input, Press, Txt } from '@/components/ui';
+import { Button, Input, Press, Txt, type IconName } from '@/components/ui';
 import { haptic } from '@/lib/haptics';
 import { supabase } from '@/lib/supabase';
+import { resetPassword, sendResetEmail } from '@/store/passwordReset';
 import { useSettings } from '@/store/settings';
 import { alpha, fonts, useTheme } from '@/theme';
 
-type Mode = 'signin' | 'signup';
+/** `forgot` asks for the email address, `reset` for what's in the email and a new password. */
+type Mode = 'signin' | 'signup' | 'forgot' | 'reset';
+
+const SUBMIT: Record<Mode, { label: string; icon: IconName }> = {
+  signin: { label: 'ENTER THE ZONE', icon: 'flash' },
+  signup: { label: 'START LIFTING', icon: 'shield-checkmark' },
+  forgot: { label: 'SEND THE EMAIL', icon: 'mail' },
+  reset: { label: 'SAVE NEW PASSWORD', icon: 'key' },
+};
 
 function friendly(msg: string): string {
   if (/invalid login credentials/i.test(msg)) return 'Wrong email or password.';
   if (/email not confirmed/i.test(msg)) return 'Confirm your email first — check your inbox for the link, then sign in.';
   if (/already registered|already exists/i.test(msg)) return 'This email already has an account. Sign in instead.';
-  if (/rate limit/i.test(msg)) return 'Too many attempts. Wait a minute and try again.';
+  if (/expired|invalid.*(token|otp|link)|token.*invalid/i.test(msg)) return 'That code or link has expired or was already used. Send a new email.';
+  if (/rate limit|for security purposes/i.test(msg)) return 'Too many attempts. Wait a minute and try again.';
   if (/network|fetch/i.test(msg)) return 'No connection. Check your internet, or continue offline.';
   return msg;
 }
@@ -36,19 +46,42 @@ export default function SignInScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [proof, setProof] = useState('');
+  const recovering = mode === 'forgot' || mode === 'reset';
 
-  const valid = /\S+@\S+\.\S+/.test(email.trim()) && password.length >= 6;
+  const valid = /\S+@\S+\.\S+/.test(email.trim()) && (mode === 'forgot' || password.length >= 6) && (mode !== 'reset' || !!proof.trim());
+
+  const go = (m: Mode) => {
+    setMode(m);
+    setError(null);
+    setInfo(null);
+    if (m === 'forgot' || m === 'reset') {
+      setPassword('');
+      setProof('');
+    }
+  };
 
   const submit = async () => {
     if (!valid || busy) {
       haptic.warning();
-      if (password && password.length < 6) setError('Password needs at least 6 characters.');
+      if (mode !== 'forgot' && password && password.length < 6) setError('Password needs at least 6 characters.');
       return;
     }
     setBusy(true);
     setError(null);
     setInfo(null);
     try {
+      if (mode === 'forgot') {
+        await sendResetEmail(email.trim());
+        haptic.success();
+        go('reset');
+        return;
+      }
+      if (mode === 'reset') {
+        await resetPassword(email.trim(), proof.trim(), password);
+        haptic.success();
+        return;
+      }
       if (mode === 'signup') {
         const { data, error: e } = await supabase.auth.signUp({
           email: email.trim(),
@@ -109,34 +142,42 @@ export default function SignInScreen() {
           </Animated.View>
 
           <Animated.View entering={FadeInDown.delay(150).duration(600)} style={{ marginTop: 36, gap: 14 }}>
-            <View style={{ flexDirection: 'row', backgroundColor: c.surface, borderRadius: 12, padding: 4, borderWidth: 1, borderColor: c.border }}>
-              {(['signin', 'signup'] as Mode[]).map((m) => {
-                const on = mode === m;
-                return (
-                  <Press
-                    key={m}
-                    tapHaptic
-                    scaleTo={0.97}
-                    onPress={() => {
-                      setMode(m);
-                      setError(null);
-                    }}
-                    style={{
-                      flex: 1,
-                      height: 40,
-                      borderRadius: 9,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      backgroundColor: on ? c.surface3 : 'transparent',
-                    }}
-                  >
-                    <Text style={{ fontFamily: fonts.mono, fontSize: 11, letterSpacing: 1.4, color: on ? c.text : c.textDim }}>
-                      {m === 'signin' ? 'SIGN IN' : 'CREATE ACCOUNT'}
-                    </Text>
-                  </Press>
-                );
-              })}
-            </View>
+            {recovering ? (
+              <View style={{ gap: 6 }}>
+                <Txt variant="h2">{mode === 'forgot' ? 'FORGOT YOUR PASSWORD?' : 'CHECK YOUR EMAIL'}</Txt>
+                <Txt variant="small" color={c.textDim}>
+                  {mode === 'forgot'
+                    ? "Enter your account's email address and we'll send you what you need to choose a new one. It changes for GrindZone too: both apps share one account."
+                    : 'If that address has an account, an email is on its way. Press and hold the link in it, copy it and paste it below. Don’t tap it: it only works once. If the email shows a code, type that instead.'}
+                </Txt>
+              </View>
+            ) : (
+              <View style={{ flexDirection: 'row', backgroundColor: c.surface, borderRadius: 12, padding: 4, borderWidth: 1, borderColor: c.border }}>
+                {(['signin', 'signup'] as Mode[]).map((m) => {
+                  const on = mode === m;
+                  return (
+                    <Press
+                      key={m}
+                      tapHaptic
+                      scaleTo={0.97}
+                      onPress={() => go(m)}
+                      style={{
+                        flex: 1,
+                        height: 40,
+                        borderRadius: 9,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        backgroundColor: on ? c.surface3 : 'transparent',
+                      }}
+                    >
+                      <Text style={{ fontFamily: fonts.mono, fontSize: 11, letterSpacing: 1.4, color: on ? c.text : c.textDim }}>
+                        {m === 'signin' ? 'SIGN IN' : 'CREATE ACCOUNT'}
+                      </Text>
+                    </Press>
+                  );
+                })}
+              </View>
+            )}
 
             {mode === 'signup' ? (
               <Animated.View entering={FadeIn.duration(200)}>
@@ -162,33 +203,50 @@ export default function SignInScreen() {
                 autoComplete="email"
               />
             </View>
-            <View>
-              <Txt variant="label" style={{ marginBottom: 8 }}>
-                PASSWORD
-              </Txt>
+            {mode === 'reset' ? (
               <View>
-                <Input
-                  value={password}
-                  onChangeText={setPassword}
-                  placeholder="At least 6 characters"
-                  secureTextEntry={!showPw}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  textContentType={mode === 'signup' ? 'newPassword' : 'password'}
-                  autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                  onSubmitEditing={submit}
-                  returnKeyType="go"
-                  style={{ paddingRight: 48 }}
-                />
-                <Press
-                  onPress={() => setShowPw((v) => !v)}
-                  hitSlop={8}
-                  style={{ position: 'absolute', right: 14, top: 0, bottom: 0, justifyContent: 'center' }}
-                >
-                  <Ionicons name={showPw ? 'eye-off-outline' : 'eye-outline'} size={19} color={c.textFaint} />
-                </Press>
+                <Txt variant="label" style={{ marginBottom: 8 }}>
+                  LINK OR CODE FROM THE EMAIL
+                </Txt>
+                <Input value={proof} onChangeText={setProof} placeholder="Paste it here" autoCapitalize="none" autoCorrect={false} textContentType="oneTimeCode" />
               </View>
-            </View>
+            ) : null}
+            {mode === 'forgot' ? null : (
+              <View>
+                <Txt variant="label" style={{ marginBottom: 8 }}>
+                  {mode === 'reset' ? 'NEW PASSWORD' : 'PASSWORD'}
+                </Txt>
+                <View>
+                  <Input
+                    value={password}
+                    onChangeText={setPassword}
+                    placeholder="At least 6 characters"
+                    secureTextEntry={!showPw}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    textContentType={mode === 'signin' ? 'password' : 'newPassword'}
+                    autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+                    onSubmitEditing={submit}
+                    returnKeyType="go"
+                    style={{ paddingRight: 48 }}
+                  />
+                  <Press
+                    onPress={() => setShowPw((v) => !v)}
+                    hitSlop={8}
+                    style={{ position: 'absolute', right: 14, top: 0, bottom: 0, justifyContent: 'center' }}
+                  >
+                    <Ionicons name={showPw ? 'eye-off-outline' : 'eye-outline'} size={19} color={c.textFaint} />
+                  </Press>
+                </View>
+                {mode === 'signin' ? (
+                  <Press onPress={() => go('forgot')} tapHaptic hitSlop={8} style={{ alignSelf: 'flex-end', marginTop: 10 }}>
+                    <Txt variant="small" color={c.textDim}>
+                      Forgot password?
+                    </Txt>
+                  </Press>
+                ) : null}
+              </View>
+            )}
 
             {error ? (
               <Animated.View entering={FadeIn} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
@@ -211,12 +269,21 @@ export default function SignInScreen() {
             ) : null}
 
             <Button
-              label={busy ? 'STAND BY…' : mode === 'signin' ? 'ENTER THE ZONE' : 'START LIFTING'}
-              icon={mode === 'signin' ? 'flash' : 'shield-checkmark'}
+              label={busy ? 'STAND BY…' : SUBMIT[mode].label}
+              icon={SUBMIT[mode].icon}
               onPress={submit}
               disabled={busy}
               style={{ marginTop: 6 }}
             />
+            {recovering ? (
+              <Button
+                label={mode === 'reset' ? 'SEND A NEW EMAIL' : 'BACK TO SIGN IN'}
+                variant="ghost"
+                small
+                onPress={() => go(mode === 'reset' ? 'forgot' : 'signin')}
+                disabled={busy}
+              />
+            ) : null}
           </Animated.View>
 
           <View style={{ flex: 1, minHeight: 28 }} />

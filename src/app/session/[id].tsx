@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DurationSheet } from '@/components/DurationSheet';
 import { FxHost } from '@/components/FxHost';
 import { MenuHost } from '@/components/MenuHost';
-import { FieldLabel, SheetHeader, Stat } from '@/components/kit';
+import { FieldLabel, SheetHeader, Stat, Tag } from '@/components/kit';
 import { NOTE_ICON } from '@/components/Notes';
 import { NumberField } from '@/components/NumberField';
 import { ScoreCard } from '@/components/RateWorkout';
@@ -15,10 +15,10 @@ import { Button, Card, Empty, Input, Press, Section, Txt } from '@/components/ui
 import { dateKey, relativeLabel } from '@/lib/date';
 import { getExercise, useExName } from '@/lib/exercise';
 import { haptic } from '@/lib/haptics';
-import { confirm } from '@/lib/menu';
+import { confirm, openMenu } from '@/lib/menu';
 import { notesOf } from '@/lib/notes';
-import { FEELINGS, fmtDur, fmtSetValue, fmtVolume, workoutTotals } from '@/lib/stats';
-import { blankLoggedExercise, setSavedDuration, startOrAsk, startWorkoutFrom, templateFromExercises } from '@/lib/workout';
+import { counts, FEELINGS, fmtDur, fmtSetValue, fmtVolume, workoutTotals } from '@/lib/stats';
+import { blankLoggedExercise, setSavedDuration, startOrAsk, startWorkoutFrom, templateFromExercises, toggleSavedCounted } from '@/lib/workout';
 import { setPickHandler } from '@/lib/pick';
 import { shareWorkout } from '@/lib/share';
 import { useData, uuid, type SetEntry, type WorkoutExercise } from '@/store/data';
@@ -185,11 +185,28 @@ export default function SessionScreen() {
             let n = 0;
             return (
               <Card key={we.id} style={{ padding: 14 }}>
-                <Press onPress={() => router.push(`/exercise/${ex.id}`)} scaleTo={0.98}>
-                  <Text style={{ fontFamily: fonts.semibold, fontSize: 16, color: accent }} numberOfLines={1}>
-                    {exName(ex)}
-                  </Text>
-                </Press>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <Press onPress={() => router.push(`/exercise/${ex.id}`)} scaleTo={0.98} style={{ flex: 1 }}>
+                    <Text style={{ fontFamily: fonts.semibold, fontSize: 16, color: accent }} numberOfLines={1}>
+                      {exName(ex)}
+                    </Text>
+                  </Press>
+                  {counts(we) ? null : <Tag label="NOT COUNTED" />}
+                  <Press
+                    hitSlop={10}
+                    scaleTo={0.9}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${exName(ex)}, more`}
+                    onPress={() =>
+                      openMenu(exName(ex), [
+                        { label: counts(we) ? "Don't count this day (other gym)" : 'Count this day again', onPress: () => toggleSavedCounted(w.id, we.id) },
+                        { label: 'Exercise details', onPress: () => router.push(`/exercise/${ex.id}`) },
+                      ])
+                    }
+                  >
+                    <Ionicons name="ellipsis-horizontal" size={18} color={c.textDim} />
+                  </Press>
+                </View>
                 <View style={{ marginTop: 8, gap: 2 }}>
                   {we.sets.map((s) => {
                     const lbl = s.type === 'warmup' ? 'W' : s.type === 'drop' ? 'D' : s.type === 'failure' ? 'F' : String(++n);

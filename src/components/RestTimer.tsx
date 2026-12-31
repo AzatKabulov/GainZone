@@ -7,7 +7,7 @@ import Animated, { Easing, Extrapolation, FadeIn, FadeInDown, FadeOutDown, inter
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { exName, getExercise } from '@/lib/exercise';
+import { getExercise, useExName } from '@/lib/exercise';
 import { GLIDE } from '@/lib/motion';
 import { adjustRest, skipRest } from '@/lib/rest';
 import { fmtElapsed, fmtKg, fmtReps } from '@/lib/stats';
@@ -21,6 +21,7 @@ import { Press, Txt } from './ui';
 function useNextSet() {
   const w = useActive((s) => s.workout);
   const rest = useActive((s) => s.rest);
+  const exName = useExName();
   if (!w || !rest) return null;
   let start = Math.max(0, w.exercises.findIndex((e) => e.id === rest.weId));
   // after a superset round, the next set is back at the first exercise of the group

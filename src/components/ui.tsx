@@ -70,6 +70,16 @@ export function fitEmoji(children: ReactNode, fontSize: number): ReactNode {
   return parts.map((part, i) => (i % 2 ? <Text key={i} style={{ fontSize: Math.round(fontSize * 0.7) }}>{part}</Text> : part));
 }
 
+const CYRILLIC = /[\u0400-\u04FF]/;
+const isCyrillic = (n: ReactNode): boolean => (typeof n === 'string' ? CYRILLIC.test(n) : Array.isArray(n) && n.some(isCyrillic));
+
+/** For display text that may be Russian: the font that has those letters, at the same height of the capitals. */
+export function displayFont(text: ReactNode, fontSize: number): TextStyle | null {
+  if (!isCyrillic(text)) return null;
+  // the line is taller, so the marks on Й and Ё are not cut off
+  return { fontFamily: fonts.displayRu, fontSize: Math.round(fontSize * 0.86), lineHeight: Math.round(fontSize * 1.2), letterSpacing: 0.2 };
+}
+
 export function Txt({
   variant = 'body',
   color,
@@ -82,9 +92,10 @@ export function Txt({
   const base = VARIANTS[variant];
   const dim = variant === 'label';
   const sized = size ? { fontSize: size, lineHeight: Math.round(size * (base.fontFamily === fonts.display ? 1 : 1.35)) } : null;
+  const fontSize = base.fontFamily === fonts.display ? (StyleSheet.flatten([base, sized, style])?.fontSize ?? 24) : 0;
   return (
-    <Text {...rest} style={[base, { color: color ?? (dim ? c.textDim : c.text) }, sized, style]}>
-      {base.fontFamily === fonts.display ? fitEmoji(children, StyleSheet.flatten([base, sized, style])?.fontSize ?? 24) : children}
+    <Text {...rest} style={[base, { color: color ?? (dim ? c.textDim : c.text) }, sized, style, fontSize ? displayFont(children, fontSize) : null]}>
+      {fontSize ? fitEmoji(children, fontSize) : children}
     </Text>
   );
 }
@@ -185,13 +196,16 @@ export function Button({
     >
       {icon ? <Ionicons name={icon} size={small ? 16 : 18} color={fg} /> : null}
       <Text
-        style={{
-          fontFamily: fonts.display,
-          fontSize: small ? 17 : 21,
-          letterSpacing: 1.4,
-          color: fg,
-          marginTop: 2,
-        }}
+        style={[
+          {
+            fontFamily: fonts.display,
+            fontSize: small ? 17 : 21,
+            letterSpacing: 1.4,
+            color: fg,
+            marginTop: 2,
+          },
+          displayFont(label, small ? 17 : 21),
+        ]}
       >
         {label}
       </Text>

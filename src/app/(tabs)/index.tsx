@@ -8,6 +8,8 @@ import { MetricTile, MiniBars, MiniHeat, MiniLine } from '@/components/MetricTil
 import { WeeklyCard, type RingSpec } from '@/components/WeeklyCard';
 import { GroupTile } from '@/components/GroupTile';
 import { ProgressSection } from '@/components/ProgressSection';
+import { StuckSection } from '@/components/StuckSection';
+import { QuickRow } from '@/components/QuickRow';
 import { Empty, IconBtn, Screen, ScreenTitle, Section, TAB_BAR_SPACE } from '@/components/ui';
 import { dateKey, relativeLabel, startOfWeek, todayKey } from '@/lib/date';
 import {
@@ -28,6 +30,7 @@ import {
 } from '@/lib/dashboard';
 import { metricsSorted, useProfile } from '@/lib/profile';
 import { useStartedWorkouts } from '@/lib/started';
+import { plateaus } from '@/lib/progress';
 import { fmtVolume } from '@/lib/stats';
 import { useNow } from '@/lib/useNow';
 import { useActive } from '@/store/active';
@@ -52,6 +55,7 @@ export default function DashboardScreen() {
   const history = useStartedWorkouts();
   const done = useMemo(() => weekDone(history, startOfWeek(today)), [history, today]);
   const avg = useMemo(() => weekAverages(history, today), [history, today]);
+  const stuck = useMemo(() => plateaus(history), [history]);
   const setsSeries = useMemo(() => lastWorkoutSets(history), [history]);
   const trend = useMemo(() => weightTrend(metricsSorted(metrics)), [metrics]);
   const trendWindow = useMemo(() => weightWindow(trend, 7, today), [trend, today]);
@@ -70,7 +74,7 @@ export default function DashboardScreen() {
     { label: 'Time', done: done.minutes, target: avg?.minutes || null, source: 'AVG', format: fmtMin },
   ];
 
-  const sections = orderedSections(order).filter((s) => sectionOn(s, { dashOrder: order, dashHidden: hidden, dashMuscles: muscles }));
+  const sections = orderedSections(order).filter((s) => sectionOn(s, { dashOrder: order, dashHidden: hidden, dashMuscles: muscles })).filter((s) => s.id !== 'stuck' || stuck.length > 0);
 
   const tile = (sec: string, id: string) => {
     if (sec === 'insights' && id === 'workouts')
@@ -108,12 +112,13 @@ export default function DashboardScreen() {
           title="DASHBOARD"
           right={
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <IconBtn icon="body-outline" accessibilityLabel="Muscle Activity" onPress={() => router.push('/muscle-activity')} />
               <IconBtn icon="calendar-outline" accessibilityLabel="Workout Activity" onPress={() => router.push('/habit/workouts')} />
               <IconBtn icon="options-outline" accessibilityLabel="Customize Dashboard" onPress={() => setCustomize(true)} />
             </View>
           }
         />
+
+        <QuickRow />
 
         {sections.length === 0 ? (
           <Empty icon="grid-outline" title="NOTHING TO SHOW" text="Every section is switched off." action="CUSTOMIZE" onAction={() => setCustomize(true)} />
@@ -132,6 +137,7 @@ export default function DashboardScreen() {
                   </>
                 ) : null}
                 {s.id === 'progress' ? <ProgressSection history={history} today={today} /> : null}
+                {s.id === 'stuck' ? <StuckSection items={stuck} /> : null}
                 {s.id === 'habits' ? (
                   <>
                     <Section label="HABITS" style={{ marginBottom: 12 }} />

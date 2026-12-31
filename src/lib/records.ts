@@ -1,6 +1,7 @@
 import type { PRKind, Workout } from '@/store/data';
 import { getExercise } from './exercise';
-import { e1rm, fmtSetShort, fmtVolume, isWorking, topReps, weekStreak } from './stats';
+import { gainText, liftOf } from './progress';
+import { counts, e1rm, fmtSetShort, fmtVolume, isWorking, setScore, topReps, weekStreak } from './stats';
 
 export interface PRItem {
   exerciseId: string;
@@ -10,7 +11,7 @@ export interface PRItem {
   at: string;
 }
 
-export const PR_LABEL: Record<PRKind, string> = { e1rm: '1RM', weight: 'WEIGHT', volume: 'VOLUME', reps: 'REPS' };
+export const PR_LABEL: Record<PRKind, string> = { e1rm: '1RM', weight: 'WEIGHT', volume: 'VOLUME', reps: 'REPS', assist: 'LESS HELP', time: 'LONGEST', dist: 'DISTANCE', speed: 'SPEED' };
 
 /** The latest personal records, one per exercise, newest first (`list` is newest first). */
 export function recentPRs(list: Workout[], n = 5): PRItem[] {
@@ -18,12 +19,13 @@ export function recentPRs(list: Workout[], n = 5): PRItem[] {
   const out: PRItem[] = [];
   for (const w of list) {
     for (const we of w.exercises) {
-      if (seen.has(we.exercise_id)) continue;
+      if (seen.has(we.exercise_id) || !counts(we)) continue;
+      const type = getExercise(we.exercise_id).type;
       let best: (typeof we.sets)[number] | null = null;
       let score = -1;
       for (const s of we.sets) {
         if (!s.done || !s.pr?.length) continue;
-        const v = e1rm(s.weight, topReps(s)) || topReps(s);
+        const v = setScore(s, type);
         if (v > score) {
           best = s;
           score = v;
@@ -31,7 +33,9 @@ export function recentPRs(list: Workout[], n = 5): PRItem[] {
       }
       if (!best?.pr) continue;
       seen.add(we.exercise_id);
-      out.push({ exerciseId: we.exercise_id, text: fmtSetShort(best, getExercise(we.exercise_id).type), kind: best.pr[0], at: w.started_at });
+      const kind = best.pr[0];
+      const text = kind === 'dist' || kind === 'speed' || kind === 'time' ? gainText(liftOf(best), kind, type).toUpperCase() : fmtSetShort(best, type);
+      out.push({ exerciseId: we.exercise_id, text, kind, at: w.started_at });
       if (out.length >= n) return out;
     }
   }
@@ -53,7 +57,7 @@ export function liftTrends(list: Workout[], n = 5, days = 30): LiftTrend[] {
   for (const w of list) {
     const old = Date.parse(w.started_at) < cutoff;
     for (const we of w.exercises) {
-      if (getExercise(we.exercise_id).type !== 'weight_reps') continue;
+      if (!counts(we) || getExercise(we.exercise_id).type !== 'weight_reps') continue;
       for (const s of we.sets) {
         if (!isWorking(s)) continue;
         const e = e1rm(s.weight, topReps(s));

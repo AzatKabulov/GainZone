@@ -43,6 +43,7 @@ export const DASH_SECTIONS: DashSection[] = [
   },
   { id: 'muscles', title: 'Muscle Groups', about: 'Sets in the last 7 days' },
   { id: 'progress', title: 'Progress', about: 'What went up in the last 7 days' },
+  { id: 'stuck', title: 'Standing Still', about: 'No progress for 4 workouts, when there is any' },
 ];
 
 export const tileKey = (section: string, tile: string) => `${section}.${tile}`;

@@ -15,8 +15,8 @@ import { loadFailed } from './loadError';
  * Deletes are soft (tombstones) — nothing is ever erased, on the device or in the cloud.
  */
 
-export type TableName = 'profile' | 'exercises' | 'templates' | 'workouts' | 'metrics';
-export const TABLES: TableName[] = ['profile', 'exercises', 'templates', 'workouts', 'metrics'];
+export type TableName = 'profile' | 'exercises' | 'templates' | 'workouts' | 'metrics' | 'stretches' | 'photos';
+export const TABLES: TableName[] = ['profile', 'exercises', 'templates', 'workouts', 'metrics', 'stretches', 'photos'];
 /** Table names in Supabase (the backend is shared with GrindZone, so GainZone tables are prefixed). */
 export const REMOTE: Record<TableName, string> = {
   profile: 'gain_profile',
@@ -24,6 +24,8 @@ export const REMOTE: Record<TableName, string> = {
   templates: 'gain_templates',
   workouts: 'gain_workouts',
   metrics: 'gain_metrics',
+  stretches: 'gain_stretches',
+  photos: 'gain_photos',
 };
 
 interface Base {
@@ -36,7 +38,8 @@ interface Base {
 /* ───────────── workout content (stored as jsonb) ───────────── */
 
 export type SetType = 'normal' | 'warmup' | 'drop' | 'failure';
-export type PRKind = 'e1rm' | 'weight' | 'volume' | 'reps';
+/** weight / reps / e1rm: lifts · assist: less help on the assisted machine · time, dist, speed: holds and cardio · volume: old builds only */
+export type PRKind = 'e1rm' | 'weight' | 'volume' | 'reps' | 'assist' | 'time' | 'dist' | 'speed';
 
 export interface SetEntry {
   id: string;
@@ -81,6 +84,11 @@ export interface WorkoutExercise {
   superset?: string | null;
   /** what the routine had here, when the exercise was swapped during the workout */
   replaced_from?: string | null;
+  /**
+   * This exercise doesn't count on this day (another gym, a machine that feels different): the sets stay
+   * in the log and in the muscle totals, but not in records, previous values, charts or hints.
+   */
+  uncounted?: boolean;
   sets: SetEntry[];
 }
 
@@ -138,13 +146,41 @@ export interface Template extends Base {
   last_used_at: string | null;
 }
 
+/** Body measurements in cm that live together in `size` (the waist was here first and has its own field). */
+export type SizeKey = 'neck' | 'shoulders' | 'chest' | 'arm' | 'forearm' | 'hips' | 'thigh' | 'calf';
+
 export interface Metric extends Base {
   /** YYYY-MM-DD */
   date: string;
   weight: number | null;
   body_fat: number | null;
   waist: number | null;
+  /** the other measurements (missing on entries made before build 35) */
+  size?: Partial<Record<SizeKey, number>> | null;
   note: string;
+}
+
+/** One finished stretching session. */
+export interface StretchSession extends Base {
+  routine: string;
+  name: string;
+  started_at: string;
+  duration_sec: number;
+  /** ids of the stretches that were held to the end */
+  moves: string[];
+}
+
+export type Pose = 'front' | 'side' | 'back';
+
+/** A progress photo. The picture itself is a file (lib/photoFiles), this row says what it shows. */
+export interface ProgressPhoto extends Base {
+  /** YYYY-MM-DD */
+  date: string;
+  pose: Pose;
+  /** where the file is in the private cloud folder; null until it has been uploaded */
+  path: string | null;
+  w: number;
+  h: number;
 }
 
 export interface CustomExercise extends Base {
@@ -175,6 +211,8 @@ export interface RowMap {
   templates: Template;
   workouts: Workout;
   metrics: Metric;
+  stretches: StretchSession;
+  photos: ProgressPhoto;
 }
 
 type Fields<K extends TableName> = Omit<RowMap[K], keyof Base>;
@@ -209,7 +247,9 @@ const FIELDS: { [K in TableName]: () => Fields<K> } = {
     sets_count: 0,
     prs_count: 0,
   }),
-  metrics: () => ({ date: todayKey(), weight: null, body_fat: null, waist: null, note: '' }),
+  metrics: () => ({ date: todayKey(), weight: null, body_fat: null, waist: null, size: null, note: '' }),
+  stretches: () => ({ routine: '', name: '', started_at: nowIso(), duration_sec: 0, moves: [] }),
+  photos: () => ({ date: todayKey(), pose: 'front', path: null, w: 0, h: 0 }),
 };
 
 type TablesState = { [K in TableName]: Record<string, RowMap[K]> };
@@ -237,7 +277,10 @@ interface DataState extends TablesState {
   importAll: (tables: Partial<TablesState>) => void;
 }
 
-const emptyTables = (): TablesState => ({ profile: {}, exercises: {}, templates: {}, workouts: {}, metrics: {} });
+const emptyTables = (): TablesState => ({ profile: {}, exercises: {}, templates: {}, workouts: {}, metrics: {}, stretches: {}, photos: {} });
+
+/** All rows, for a backup or for keeping them aside. */
+export const allTables = (s: TablesState): TablesState => Object.fromEntries(TABLES.map((t) => [t, s[t]])) as unknown as TablesState;
 
 /** Server timestamps look like 2026-11-24T14:31:55.79129+00:00 — normalise to JS ISO. */
 function normTs(v: unknown): string | null {
@@ -394,15 +437,19 @@ export const useData = create<DataState>()(
       version: 1,
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (s) => ({
-        profile: s.profile,
-        exercises: s.exercises,
-        templates: s.templates,
-        workouts: s.workouts,
-        metrics: s.metrics,
+        ...allTables(s),
         dirty: s.dirty,
         cursors: s.cursors,
         ownerId: s.ownerId,
       }),
+      // `version` stays 1: a build that doesn't know a newer number would start empty.
+      merge: (saved, current) => {
+        const s = (saved ?? {}) as Partial<DataState>;
+        const next = { ...current, ...s };
+        // Written by a build before 35, which dropped `size` from the measurements it read: read those rows again.
+        if (saved && !s.photos) next.cursors = { ...s.cursors, metrics: undefined };
+        return next;
+      },
       onRehydrateStorage: () => (_state, error) => {
         // never setState after a failed read: it would save the empty store over the real data
         if (error) loadFailed(error);

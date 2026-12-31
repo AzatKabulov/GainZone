@@ -14,7 +14,7 @@ import { PlateSheet } from '@/components/PlateSheet';
 import { ReorderSheet } from '@/components/ReorderSheet';
 import { RestSheet } from '@/components/RestSheet';
 import { RestDock } from '@/components/RestTimer';
-import { exName, getExercise } from '@/lib/exercise';
+import { getExercise, useExName } from '@/lib/exercise';
 import { Button, Empty, Press, Txt } from '@/components/ui';
 import { haptic } from '@/lib/haptics';
 import { confirm, openMenu } from '@/lib/menu';
@@ -79,6 +79,7 @@ export function WorkoutOverlay() {
 function WorkoutScreen() {
   const { c, accent, isDark } = useTheme();
   const insets = useSafeAreaInsets();
+  const exName = useExName();
   const w = useActive((s) => s.workout);
   const rest = useActive((s) => !!s.rest);
   // coarse clock for the 'still running?' banner; the visible timer ticks on its own (LiveElapsed)

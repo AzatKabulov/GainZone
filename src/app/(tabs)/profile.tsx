@@ -6,9 +6,10 @@ import { ScrollView, Text, View } from 'react-native';
 import { LineChart } from '@/components/charts';
 import { ExerciseThumb, Stat } from '@/components/kit';
 import { BUILD } from '@/lib/build';
-import { Button, Card, IconBtn, Press, ProgressBar, Screen, ScreenTitle, Section, TAB_BAR_SPACE, Txt } from '@/components/ui';
+import { Button, Card, displayFont, IconBtn, Press, ProgressBar, Screen, ScreenTitle, Section, TAB_BAR_SPACE, Txt, type IconName } from '@/components/ui';
 import { dateKey, diffDays, todayKey } from '@/lib/date';
 import { getExercise, useExName } from '@/lib/exercise';
+import { MEASURES, seriesOf, type Measure, type Point } from '@/lib/measure';
 import { bmi, metricsSorted, useProfile } from '@/lib/profile';
 import { liftTrends, milestones, PR_LABEL, recentPRs } from '@/lib/records';
 import { finishedWorkouts, fmtKg, fmtVolume, weekStreak } from '@/lib/stats';
@@ -18,6 +19,24 @@ import { useData } from '@/store/data';
 import { useSettings } from '@/store/settings';
 import { useSync } from '@/store/sync';
 import { alpha, fonts, useTheme } from '@/theme';
+
+function BodyLink({ icon, title, sub, onPress }: { icon: IconName; title: string; sub: string; onPress: () => void }) {
+  const { c, accent } = useTheme();
+  return (
+    <Press tapHaptic scaleTo={0.97} onPress={onPress} accessibilityRole="button" style={{ flex: 1, padding: 14, borderRadius: 20, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <Ionicons name={icon} size={20} color={accent} style={{ flex: 1 }} />
+        <Ionicons name="chevron-forward" size={15} color={c.textFaint} />
+      </View>
+      <Txt variant="h2" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ marginTop: 10, fontSize: 21 }}>
+        {title}
+      </Txt>
+      <Txt variant="small" color={c.textDim} numberOfLines={1} style={{ marginTop: 2 }}>
+        {sub}
+      </Txt>
+    </Press>
+  );
+}
 
 export default function ProfileScreen() {
   const { c, accent, onAccent } = useTheme();
@@ -33,6 +52,18 @@ export default function ProfileScreen() {
 
   const list = useMemo(() => finishedWorkouts(workouts), [workouts]);
   const ms = useMemo(() => metricsSorted(metrics).filter((m) => m.weight), [metrics]);
+  /** the newest tape measurement */
+  const tape = useMemo(
+    () =>
+      MEASURES.filter((m) => m.unit === 'CM')
+        .flatMap((m) => {
+          const p = seriesOf(metrics, m.key).pop();
+          return p ? [{ m, p }] : [];
+        })
+        .reduce<{ m: Measure; p: Point } | null>((top, x) => (!top || x.p.date > top.p.date ? x : top), null),
+    [metrics],
+  );
+  const photoCount = useData((s) => Object.values(s.photos).filter((p) => !p.deleted).length);
   const latest = ms[ms.length - 1];
   const first = ms[0];
   const totals = useMemo(() => {
@@ -77,7 +108,7 @@ export default function ProfileScreen() {
 
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
           <View style={{ width: 58, height: 58, borderRadius: 18, backgroundColor: accent, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ fontFamily: fonts.display, fontSize: 32, color: onAccent, marginTop: 4 }}>{initials}</Text>
+            <Text style={{ fontFamily: fonts.display, fontSize: 32, color: onAccent, marginTop: 4, ...displayFont(initials, 32) }}>{initials}</Text>
           </View>
           <View style={{ flex: 1 }}>
             <Txt variant="h2">{displayName.toUpperCase()}</Txt>
@@ -114,6 +145,10 @@ export default function ProfileScreen() {
             </Press>
           ) : null}
         </Card>
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+          <BodyLink icon="resize-outline" title="MEASUREMENTS" sub={tape ? `${tape.m.label} ${fmtKg(tape.p.value)} ${tape.m.unit.toLowerCase()}` : 'Chest, arms, thighs…'} onPress={() => router.push('/body')} />
+          <BodyLink icon="images-outline" title="PHOTOS" sub={photoCount ? `${photoCount} ${photoCount === 1 ? 'photo' : 'photos'} · before / after` : 'Before / after'} onPress={() => router.push('/photos')} />
+        </View>
 
         {/* records */}
         {prs.length ? (

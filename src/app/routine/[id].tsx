@@ -16,7 +16,7 @@ import { ExerciseThumb, FieldLabel, SheetHeader } from '@/components/kit';
 import { Button, EdgeFade, Empty, Input, Press, Txt } from '@/components/ui';
 import type { ExerciseDef } from '@/data/exerciseTypes';
 import { nowIso } from '@/lib/date';
-import { exName, getExercise } from '@/lib/exercise';
+import { getExercise, useExName } from '@/lib/exercise';
 import { haptic } from '@/lib/haptics';
 import { confirm, openMenu } from '@/lib/menu';
 import { MOVE } from '@/lib/motion';
@@ -37,6 +37,7 @@ const withSetIds = (list: TemplateExercise[]) => list.map((e) => ({ ...e, sets: 
 export default function RoutineEditor() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { c } = useTheme();
+  const exName = useExName();
   const insets = useSafeAreaInsets();
   const existing = useData((s) => (id && id !== 'new' ? s.templates[id] : undefined));
   const [name, setName] = useState(existing?.name ?? '');
@@ -199,6 +200,7 @@ function RoutineExercise({
   onRemove: () => void;
 }) {
   const { c, accent } = useTheme();
+  const exName = useExName();
   const ex = getExercise(t.exercise_id);
   const canSplit = ex.type === 'weight_reps' || ex.type === 'bw_reps' || ex.type === 'assisted';
   const split = (t.split ?? !!ex.uni) && canSplit;

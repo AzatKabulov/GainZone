@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { exName, getExercise } from '@/lib/exercise';
+import { getExercise, useExName } from '@/lib/exercise';
 import { useTheme } from '@/theme';
 import { Backdrop, SheetGrab, SheetModal, SheetPanel, useSheetDrag } from './Backdrop';
 import { DragList } from './DragList';
@@ -29,6 +29,7 @@ export function ReorderSheet({ visible, items, onApply, onClose }: { visible: bo
 
 function Body({ items, onApply, onClose }: { items: ReorderItem[]; onApply: (ids: string[]) => void; onClose: () => void }) {
   const { c } = useTheme();
+  const exName = useExName();
   const insets = useSafeAreaInsets();
   const [order, setOrder] = useState(() => items.map((i) => i.id));
   const drag = useSheetDrag(() => {

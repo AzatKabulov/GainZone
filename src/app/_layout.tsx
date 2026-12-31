@@ -5,6 +5,7 @@ import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
 import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
 import { JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono/500Medium';
 import { JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono/700Bold';
+import { Oswald_600SemiBold } from '@expo-google-fonts/oswald/600SemiBold';
 import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -45,6 +46,7 @@ export default function RootLayout() {
     Inter_700Bold,
     JetBrainsMono_500Medium,
     JetBrainsMono_700Bold,
+    Oswald_600SemiBold,
   });
   const dataReady = useData((s) => s.hydrated);
   const activeReady = useActive((s) => s.hydrated);
@@ -110,6 +112,14 @@ export default function RootLayout() {
             <Stack.Screen name="history" options={sheet} />
             <Stack.Screen name="year" options={sheet} />
             <Stack.Screen name="metric" options={sheet} />
+            <Stack.Screen name="body/index" options={sheet} />
+            <Stack.Screen name="body/[key]" options={sheet} />
+            <Stack.Screen name="photos/index" options={sheet} />
+            <Stack.Screen name="photos/[day]" options={sheet} />
+            {/* no swipe to close: the slider is dragged sideways and down as well */}
+            <Stack.Screen name="photos/compare" options={{ ...sheet, gestureEnabled: false }} />
+            <Stack.Screen name="stretch/index" options={sheet} />
+            <Stack.Screen name="stretch/play" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
             <Stack.Screen name="habit/[kind]" options={sheet} />
             <Stack.Screen name="muscles" options={sheet} />
             <Stack.Screen name="muscle-activity" options={sheet} />

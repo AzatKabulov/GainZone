@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ExerciseList } from '@/components/ExerciseList';
 import { ExerciseThumb, SheetHeader } from '@/components/kit';
 import { Button, IconBtn, Press, Txt } from '@/components/ui';
-import { exName, getExercise } from '@/lib/exercise';
+import { getExercise, useExName } from '@/lib/exercise';
 import { haptic } from '@/lib/haptics';
 import { deliverPick, pickOptions } from '@/lib/pick';
 import type { Suggestion } from '@/lib/swaps';
@@ -66,6 +66,7 @@ export default function PickScreen() {
 /** Remembered swaps: one tap puts the exercise in. */
 function Suggested({ label, items, onPick }: { label: string; items: Suggestion[]; onPick: (id: string) => void }) {
   const { c, accent } = useTheme();
+  const exName = useExName();
   return (
     <View style={{ marginBottom: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8 }}>

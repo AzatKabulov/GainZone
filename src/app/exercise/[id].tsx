@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
@@ -9,54 +10,94 @@ import { ExerciseDemo } from '@/components/ExerciseDemo';
 import { FxHost } from '@/components/FxHost';
 import { MenuHost } from '@/components/MenuHost';
 import { PhotoField } from '@/components/PhotoField';
-import { SheetHeader, Stat } from '@/components/kit';
-import { Button, Card, Chip, ProgressBar, Section, Txt } from '@/components/ui';
+import { PlateauCard } from '@/components/PlateauCard';
+import { SheetHeader, Stat, Tag } from '@/components/kit';
+import { Button, Card, Chip, Press, ProgressBar, Section, Txt } from '@/components/ui';
 import { muscleBreakdown } from '@/data/exercises';
 import { EQUIP_NAME } from '@/data/exerciseTypes';
 import { GROUP_NAME, MUSCLES } from '@/data/muscles';
-import { exName, useExercise } from '@/lib/exercise';
+import { useExercise, useExName } from '@/lib/exercise';
 import { haptic } from '@/lib/haptics';
 import { confirm } from '@/lib/menu';
 import { notesOf } from '@/lib/notes';
-import { bestSet, e1rm, exerciseRecords, exerciseSessions, finishedWorkouts, fmtKg, fmtSetValue, fmtVolume, isWorking, setReps, topReps } from '@/lib/stats';
+import { plateauDays, plateauOf } from '@/lib/progress';
+import { bestSet, counts, e1rm, exerciseRecords, exerciseSessions, finishedWorkouts, fmtKg, fmtSetValue, fmtVolume, isWorking, kmh, setReps, topReps } from '@/lib/stats';
 import { useActive } from '@/store/active';
 import { useData } from '@/store/data';
 import { useFx } from '@/store/fx';
-import { addExercises } from '@/lib/workout';
+import { addExercises, toggleSavedCounted } from '@/lib/workout';
 import { alpha, fonts, useTheme } from '@/theme';
 import { goBack } from '@/lib/nav';
+import type { LogType } from '@/data/exerciseTypes';
+import type { SetEntry } from '@/store/data';
 
-type Metric = 'e1rm' | 'weight' | 'volume' | 'reps';
+type Metric = 'e1rm' | 'weight' | 'volume' | 'reps' | 'help' | 'time' | 'dist' | 'speed';
+
+const METRICS: Record<LogType, Metric[]> = {
+  weight_reps: ['e1rm', 'weight', 'volume', 'reps'],
+  bw_reps: ['e1rm', 'weight', 'volume', 'reps'],
+  assisted: ['help', 'reps'],
+  time: ['time'],
+  cardio: ['dist', 'speed', 'time'],
+};
+const METRIC_NAME: Record<Metric, string> = { e1rm: '1RM', weight: 'WEIGHT', volume: 'VOLUME', reps: 'REPS', help: 'KG OF HELP', time: 'TIME', dist: 'KM', speed: 'KM/H' };
+
+/** One session as one number for the chart (null = nothing to show). */
+function pointOf(work: SetEntry[], metric: Metric): number | null {
+  if (!work.length) return null;
+  const most = (f: (s: SetEntry) => number) => Math.max(0, ...work.map(f)) || null;
+  switch (metric) {
+    case 'e1rm':
+      return most((s) => e1rm(s.weight, topReps(s)));
+    case 'weight':
+      return most((s) => s.weight ?? 0);
+    case 'reps':
+      return most(topReps);
+    case 'volume':
+      return work.reduce((a, s) => a + (s.weight ?? 0) * setReps(s), 0) || null;
+    case 'help': {
+      // less is better, and 0 (no help at all) is a real value
+      const kg = work.flatMap((s) => s.weight ?? []);
+      return kg.length ? Math.min(...kg) : null;
+    }
+    case 'time':
+      return most((s) => s.time ?? 0);
+    case 'dist':
+      return most((s) => s.dist ?? 0);
+    case 'speed':
+      return most((s) => kmh(s.dist, s.time));
+  }
+}
 
 export default function ExerciseScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { c, accent } = useTheme();
   const insets = useSafeAreaInsets();
   const ex = useExercise(id);
+  const exName = useExName();
   const live = useActive((st) => st.workout);
   const workouts = useData((s) => s.workouts);
   const sessions = useMemo(() => exerciseSessions(finishedWorkouts(workouts), id), [workouts, id]);
-  const rec = useMemo(() => exerciseRecords(sessions, ex.type), [sessions, ex.type]);
+  // days marked "don't count" stay in the list below, but not in the numbers and the chart
+  const counted = useMemo(() => sessions.filter(({ we }) => counts(we)), [sessions]);
+  const rec = useMemo(() => exerciseRecords(counted, ex.type), [counted, ex.type]);
+  const stuck = useMemo(() => plateauOf(ex, plateauDays(counted)), [ex, counted]);
   const breakdown = muscleBreakdown(ex);
   const weighted = ex.type === 'weight_reps' || ex.type === 'bw_reps';
-  const [metric, setMetric] = useState<Metric>(weighted ? 'e1rm' : 'reps');
+  const [picked, setMetric] = useState<Metric | null>(null);
+  // only what there is data for: a bodyweight move without added weight has no 1RM
+  const metrics = useMemo(() => METRICS[ex.type].filter((m) => counted.some(({ we }) => (pointOf(we.sets.filter(isWorking), m) ?? null) !== null)), [ex.type, counted]);
+  const metric = picked && metrics.includes(picked) ? picked : (metrics[0] ?? METRICS[ex.type][0]);
 
   const chart = useMemo(
     () =>
-      [...sessions]
-        .reverse()
-        .map(({ workout, we }) => {
-          const work = we.sets.filter(isWorking);
-          let v = 0;
-          if (metric === 'e1rm') v = Math.max(0, ...work.map((s) => e1rm(s.weight, topReps(s))));
-          else if (metric === 'weight') v = Math.max(0, ...work.map((s) => s.weight ?? 0));
-          else if (metric === 'reps') v = Math.max(0, ...work.map((s) => topReps(s) || (s.time ?? 0)));
-          else v = work.reduce((a, s) => a + (s.weight ?? 0) * setReps(s), 0);
-          const d = new Date(workout.started_at);
-          return { label: `${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')}`, value: Math.round(v * 10) / 10 };
-        })
-        .filter((p) => p.value > 0),
-    [sessions, metric],
+      [...counted].reverse().flatMap(({ workout, we }) => {
+        const v = pointOf(we.sets.filter(isWorking), metric);
+        if (v === null) return [];
+        const d = new Date(workout.started_at);
+        return [{ label: `${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')}`, value: Math.round(v * 10) / 10 }];
+      }),
+    [counted, metric],
   );
 
   return (
@@ -96,25 +137,38 @@ export default function ExerciseScreen() {
               <View style={{ flexDirection: 'row' }}>
                 {weighted ? <Stat label="BEST 1RM" value={fmtKg(Math.round(rec.e1rm * 10) / 10)} unit="KG" /> : null}
                 {weighted ? <Stat label="HEAVIEST" value={fmtKg(rec.weight)} unit="KG" /> : null}
-                <Stat label="MAX REPS" value={String(rec.reps)} />
+                {ex.type === 'assisted' ? <Stat label="LEAST HELP" value={fmtKg(rec.assist)} unit="KG" /> : null}
+                {ex.type === 'cardio' ? <Stat label="FARTHEST" value={rec.dist ? fmtKg(rec.dist) : '—'} unit="KM" /> : null}
+                {ex.type === 'cardio' ? <Stat label="FASTEST" value={rec.speed ? rec.speed.toFixed(1) : '—'} unit="KM/H" /> : null}
+                {ex.type === 'cardio' || ex.type === 'time' ? <Stat label="LONGEST" value={fmtKg(rec.time)} unit={ex.type === 'time' ? 'SEC' : 'MIN'} /> : <Stat label="MAX REPS" value={String(rec.reps)} />}
+                {ex.type === 'assisted' || ex.type === 'time' ? <Stat label="SESSIONS" value={String(counted.length)} /> : null}
               </View>
+              {ex.type === 'cardio' ? (
+                <View style={{ flexDirection: 'row', marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: c.border }}>
+                  <Stat label="ALL KM" value={fmtKg(Math.round(rec.totalDist * 10) / 10)} unit="KM" />
+                  <Stat label="ALL TIME" value={fmtKg(Math.round(rec.totalTime))} unit="MIN" />
+                  <Stat label="SESSIONS" value={String(counted.length)} />
+                </View>
+              ) : null}
               {weighted ? (
                 <View style={{ flexDirection: 'row', marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: c.border }}>
                   <Stat label="BEST SET" value={fmtVolume(rec.setVolume)} unit="KG" />
                   <Stat label="BEST DAY" value={fmtVolume(rec.sessionVolume)} unit="KG" />
-                  <Stat label="SESSIONS" value={String(sessions.length)} />
+                  <Stat label="SESSIONS" value={String(counted.length)} />
                 </View>
               ) : null}
             </Card>
 
+            {stuck ? <PlateauCard p={stuck} style={{ marginTop: 12 }} /> : null}
+
             {chart.length > 1 ? (
               <Card style={{ marginTop: 12 }}>
                 <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
-                  {(weighted ? (['e1rm', 'weight', 'volume', 'reps'] as Metric[]) : (['reps'] as Metric[])).map((m) => (
-                    <Chip key={m} label={m === 'e1rm' ? '1RM' : m.toUpperCase()} active={metric === m} onPress={() => setMetric(m)} />
+                  {metrics.map((m) => (
+                    <Chip key={m} label={METRIC_NAME[m]} active={metric === m} onPress={() => setMetric(m)} />
                   ))}
                 </View>
-                <LineChart data={chart} format={(v) => (metric === 'reps' ? String(v) : fmtKg(v))} />
+                <LineChart data={chart} format={fmtKg} />
               </Card>
             ) : null}
 
@@ -124,17 +178,28 @@ export default function ExerciseScreen() {
                 const d = new Date(workout.started_at);
                 return (
                   <View key={workout.id + we.id} style={{ paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: c.border }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                       <Txt variant="label" style={{ flex: 1 }}>
                         {d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' }).toUpperCase()}
                       </Txt>
-                      {best ? (
+                      {!counts(we) ? (
+                        <Tag label="NOT COUNTED" />
+                      ) : best ? (
                         <Txt variant="label" color={accent}>
                           BEST {fmtSetValue(best, ex.type).toUpperCase()}
                         </Txt>
                       ) : null}
+                      <Press
+                        hitSlop={10}
+                        scaleTo={0.9}
+                        onPress={() => toggleSavedCounted(workout.id, we.id)}
+                        accessibilityRole="button"
+                        accessibilityLabel={counts(we) ? "Don't count this day" : 'Count this day again'}
+                      >
+                        <Ionicons name={counts(we) ? 'eye-outline' : 'eye-off-outline'} size={17} color={counts(we) ? c.textFaint : c.text} />
+                      </Press>
                     </View>
-                    <Txt variant="mono" style={{ marginTop: 4 }}>
+                    <Txt variant="mono" color={counts(we) ? undefined : c.textDim} style={{ marginTop: 4 }}>
                       {we.sets
                         .filter((s) => s.done)
                         .map((s) => fmtSetValue(s, ex.type).replace('kg', ''))
@@ -149,6 +214,9 @@ export default function ExerciseScreen() {
                 );
               })}
             </Card>
+            <Txt variant="small" color={c.textFaint} style={{ marginTop: 10, textAlign: 'center' }}>
+              Trained in another gym? Tap the eye: that day stays here, but not in your records and hints.
+            </Txt>
           </>
         )}
 

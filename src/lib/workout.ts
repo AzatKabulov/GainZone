@@ -19,13 +19,15 @@ import { exName, getExercise } from './exercise';
 import { haptic } from './haptics';
 import { openMenu } from './menu';
 import { notesOf, withNotes } from './notes';
-import { liftsOf, recordsInOrder, recordText, type Gain } from './progress';
+import { liftOf, liftsOf, recordsInOrder, recordText, type Gain, type Lift } from './progress';
 import { linkWithNext, normalizeSupersets, unlink } from './superset';
 import { skipRest, startRest, warmUpAudio } from './rest';
 import { openWorkout } from './workoutSheet';
 import {
-  exerciseSessions,
+  countedSessions,
+  counts,
   finishedWorkouts,
+  isWorking,
   lastSession,
   previousForSets,
   workoutTotals,
@@ -383,9 +385,10 @@ export function toggleSet(weId: string, setId: string) {
 function refreshRecords(exerciseId: string): Map<string, Gain[]> {
   const w = useActive.getState().workout;
   if (!w) return new Map();
-  const sets = w.exercises.filter((we) => we.exercise_id === exerciseId).flatMap((we) => we.sets);
-  const before = liftsOf(exerciseSessions(history(), exerciseId, w.id));
-  const found = recordsInOrder(sets, before, getExercise(exerciseId).type);
+  const blocks = w.exercises.filter((we) => we.exercise_id === exerciseId);
+  const sets = blocks.flatMap((we) => we.sets);
+  const before = liftsOf(countedSessions(history(), exerciseId, w.id));
+  const found = recordsInOrder(blocks.filter(counts).flatMap((we) => we.sets), before, getExercise(exerciseId).type);
   const flags = (s: SetEntry): PRKind[] => found.get(s.id)?.map((g) => g.kind) ?? [];
   const stale = (s: SetEntry) => (s.pr ?? []).join() !== flags(s).join();
   if (sets.some(stale)) {
@@ -397,6 +400,55 @@ function refreshRecords(exerciseId: string): Map<string, Gain[]> {
     }));
   }
   return found;
+}
+
+/* ─────────────────────────── days that don't count ─────────────────────────── */
+
+const countedToast = (on: boolean) =>
+  on
+    ? useFx.getState().info('COUNTED AGAIN', 'This day is back in your records and hints.')
+    : useFx.getState().info('NOT COUNTED', 'The sets stay in your log, but not in records, maximums or hints.', { ms: 4000 });
+
+/** Live workout: this exercise counts today, or it doesn't (another gym, a machine that feels different). */
+export function toggleCounted(weId: string) {
+  const we = useActive.getState().workout?.exercises.find((x) => x.id === weId);
+  if (!we) return;
+  mapEx(weId, (x) => ({ ...x, uncounted: !we.uncounted }));
+  refreshRecords(we.exercise_id);
+  haptic.light();
+  countedToast(!!we.uncounted);
+}
+
+/** The same for a workout that is already saved. The trophies from that day on are worked out again. */
+export function toggleSavedCounted(workoutId: string, weId: string) {
+  const w = useData.getState().workouts[workoutId];
+  const we = w?.exercises.find((x) => x.id === weId);
+  if (!w || !we) return;
+  useData.getState().patch('workouts', workoutId, { exercises: w.exercises.map((x) => (x.id === weId ? { ...x, uncounted: !we.uncounted } : x)) });
+  recheckRecords(we.exercise_id, w.started_at);
+  refreshRecords(we.exercise_id);
+  haptic.light();
+  countedToast(!!we.uncounted);
+}
+
+/** Work out the records of one exercise again in every saved workout since `since` (only the flags change, never a set). */
+function recheckRecords(exerciseId: string, since: string) {
+  const type = getExercise(exerciseId).type;
+  const before: Lift[] = [];
+  for (const w of history().reverse()) {
+    const blocks = w.exercises.filter((we) => we.exercise_id === exerciseId);
+    if (!blocks.length) continue;
+    const sets = blocks.filter(counts).flatMap((we) => we.sets);
+    if (w.started_at >= since) {
+      const found = recordsInOrder(sets, before, type);
+      const flags = (s: SetEntry): PRKind[] => found.get(s.id)?.map((g) => g.kind) ?? [];
+      if (blocks.some((we) => we.sets.some((s) => (s.pr ?? []).join() !== flags(s).join()))) {
+        const exercises = w.exercises.map((we) => (we.exercise_id === exerciseId ? { ...we, sets: we.sets.map((s) => ({ ...s, pr: flags(s) })) } : we));
+        useData.getState().patch('workouts', w.id, { exercises, prs_count: workoutTotals(exercises).prs });
+      }
+    }
+    before.push(...sets.filter(isWorking).map(liftOf));
+  }
 }
 
 /* ─────────────────────────── finish ─────────────────────────── */
@@ -544,7 +596,13 @@ export function updateTemplateFromWorkout(templateId: string, workoutId: string)
   const w = useData.getState().workouts[workoutId];
   if (!t || !w) return;
   const notes = new Map(t.exercises.map((e) => [e.exercise_id, notesOf(e, t.created_at)]));
-  const exercises = templateFromExercises(w.exercises).map((e) => withNotes(e, notes.get(e.exercise_id) ?? []));
+  // a day that doesn't count must not change the routine's targets
+  const planned = new Map(t.exercises.map((e) => [e.exercise_id, e]));
+  const skip = new Set(w.exercises.filter((we) => !counts(we)).map((we) => we.exercise_id));
+  const exercises = templateFromExercises(w.exercises).map((e) => {
+    const was = skip.has(e.exercise_id) ? planned.get(e.exercise_id) : undefined;
+    return withNotes(was ? { ...e, sets: was.sets, split: was.split } : e, notes.get(e.exercise_id) ?? []);
+  });
   useData.getState().patch('templates', templateId, { exercises });
 }
 

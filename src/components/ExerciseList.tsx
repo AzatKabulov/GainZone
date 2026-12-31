@@ -6,10 +6,11 @@ import { FlatList, View, type ListRenderItem } from 'react-native';
 import { muscleBreakdown, searchExercises, type ExerciseDef } from '@/data/exercises';
 import { EQUIP_NAME, type Equip } from '@/data/exerciseTypes';
 import { GROUPS, MUSCLES } from '@/data/muscles';
-import { useAllExercises, useExName } from '@/lib/exercise';
+import { getExercise, useAllExercises, useExName } from '@/lib/exercise';
 import { useRecentExercises } from '@/lib/recent';
-import { bestSet, finishedWorkouts, fmtKg, topReps } from '@/lib/stats';
+import { bestSet, counts, finishedWorkouts, fmtSetShort } from '@/lib/stats';
 import { useData } from '@/store/data';
+import { useSettings } from '@/store/settings';
 import { alpha, useTheme } from '@/theme';
 import { EquipSheet, FilterButton, matchEquip, matchMuscle, MUSCLE_FILTERS, MuscleSheet } from './ExerciseFilters';
 import { ExerciseThumb } from './kit';
@@ -44,9 +45,11 @@ export function ExerciseList({
     const m = new Map<string, string>();
     for (const w of finishedWorkouts(workouts))
       for (const we of w.exercises) {
-        if (m.has(we.exercise_id)) continue;
+        if (m.has(we.exercise_id) || !counts(we)) continue;
         const b = bestSet(we);
-        if (b) m.set(we.exercise_id, b.weight ? `${fmtKg(b.weight)}×${topReps(b)}` : b.time ? `${b.time}s` : `${topReps(b)} reps`);
+        if (!b) continue;
+        const short = fmtSetShort(b, getExercise(we.exercise_id).type);
+        m.set(we.exercise_id, /^\d+(\/\d+)?$/.test(short) ? `${short} reps` : short);
       }
     return m;
   }, [workouts]);
@@ -164,6 +167,8 @@ export function ExerciseList({
 const Row = memo(function Row({ ex, selected, onPress, accent, last }: { ex: ExerciseDef; selected: boolean; onPress: (e: ExerciseDef) => void; accent: string; last?: string }) {
   const { c } = useTheme();
   const exName = useExName();
+  // Russian names are longer: they get a second line instead of tiny letters
+  const ru = useSettings((s) => s.exLang === 'ru');
   const prim = muscleBreakdown(ex)
     .filter((m) => m.role === 'primary')
     .map((m) => MUSCLES[m.id].en)
@@ -187,7 +192,7 @@ const Row = memo(function Row({ ex, selected, onPress, accent, last }: { ex: Exe
     >
       <ExerciseThumb ex={ex} size={50} />
       <View style={{ flex: 1 }}>
-        <Txt variant="title" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+        <Txt variant="title" numberOfLines={ru ? 2 : 1} adjustsFontSizeToFit minimumFontScale={0.75}>
           {exName(ex)}
         </Txt>
         <Txt variant="label" color={c.textFaint} numberOfLines={1} style={{ fontSize: 9, marginTop: 4 }}>

@@ -17,6 +17,9 @@ export function e1rm(weight: number | null | undefined, reps: number | null | un
   return w * (1 + r / 30);
 }
 
+/** Average speed from km and minutes; 0 when either is missing. */
+export const kmh = (km: number | null | undefined, min: number | null | undefined) => (km && min ? (km / min) * 60 : 0);
+
 /** Reps of a set (left + right for one-side exercises). */
 export const setReps = (s: SetEntry) => (s.reps ?? 0) + (s.reps_r ?? 0);
 /** Best side's reps (used for 1RM / PRs). */
@@ -92,7 +95,10 @@ export function progressionHint(
   return { weight: Math.round((top + step) * 100) / 100, from: top, sets: atTop.length, reps: minReps };
 }
 
-/** Every session of one exercise, newest first. */
+/** False for an exercise marked "don't count" on that day (see WorkoutExercise.uncounted). */
+export const counts = (we: Pick<WorkoutExercise, 'uncounted'>) => !we.uncounted;
+
+/** Every session of one exercise, newest first (also the ones that don't count). */
 export function exerciseSessions(list: Workout[], exerciseId: string, excludeWorkoutId?: string): Session[] {
   const out: Session[] = [];
   for (const w of list) {
@@ -104,8 +110,13 @@ export function exerciseSessions(list: Workout[], exerciseId: string, excludeWor
   return out;
 }
 
+/** The sessions that records, previous values, charts and hints are made from, newest first. */
+export function countedSessions(list: Workout[], exerciseId: string, excludeWorkoutId?: string): Session[] {
+  return exerciseSessions(list, exerciseId, excludeWorkoutId).filter(({ we }) => counts(we));
+}
+
 export function lastSession(list: Workout[], exerciseId: string, excludeWorkoutId?: string): Session | null {
-  return exerciseSessions(list, exerciseId, excludeWorkoutId)[0] ?? null;
+  return countedSessions(list, exerciseId, excludeWorkoutId)[0] ?? null;
 }
 
 /** Previous values for each set row: matched by position among sets of the same kind (warm-ups to warm-ups). */
@@ -127,10 +138,21 @@ export interface Records {
   sessionVolume: number;
   e1rmAt: string | null;
   weightAt: string | null;
+  /** longest set: seconds (holds) or minutes (cardio) */
+  time: number;
+  /** farthest set, km */
+  dist: number;
+  /** fastest set, km/h */
+  speed: number;
+  /** all minutes and km of a cardio exercise together */
+  totalTime: number;
+  totalDist: number;
+  /** least help on the assisted machine, kg (null = never done) */
+  assist: number | null;
 }
 
 export function exerciseRecords(sessions: Session[], type: LogType): Records {
-  const r: Records = { e1rm: 0, weight: 0, reps: 0, setVolume: 0, sessionVolume: 0, e1rmAt: null, weightAt: null };
+  const r: Records = { e1rm: 0, weight: 0, reps: 0, setVolume: 0, sessionVolume: 0, e1rmAt: null, weightAt: null, time: 0, dist: 0, speed: 0, totalTime: 0, totalDist: 0, assist: null };
   for (const { workout, we } of sessions) {
     let vol = 0;
     for (const s of we.sets) {
@@ -145,6 +167,12 @@ export function exerciseRecords(sessions: Session[], type: LogType): Records {
         r.weightAt = workout.started_at;
       }
       if (topReps(s) > r.reps) r.reps = topReps(s);
+      r.time = Math.max(r.time, s.time ?? 0);
+      r.dist = Math.max(r.dist, s.dist ?? 0);
+      r.speed = Math.max(r.speed, kmh(s.dist, s.time));
+      r.totalTime += s.time ?? 0;
+      r.totalDist += s.dist ?? 0;
+      if (type === 'assisted' && s.weight !== null && topReps(s) > 0) r.assist = Math.min(r.assist ?? Infinity, s.weight);
       const v = setVolume(s, type);
       if (v > r.setVolume) r.setVolume = v;
       vol += v;
@@ -154,13 +182,23 @@ export function exerciseRecords(sessions: Session[], type: LogType): Records {
   return r;
 }
 
-/** Best set of a session (by e1RM, falling back to reps/time). */
+/** How good a set is, comparable within one exercise: strength, least help, longest hold, farthest distance. */
+export function setScore(s: SetEntry, type: LogType): number {
+  if (type === 'time') return s.time ?? 0;
+  if (type === 'cardio') return s.dist ? 100000 + s.dist : (s.time ?? 0);
+  // less help is better, reps decide between sets with the same help
+  if (type === 'assisted') return s.weight === null ? topReps(s) / 1000 : 1000 - s.weight + topReps(s) / 1000;
+  return e1rm(s.weight, topReps(s)) || topReps(s);
+}
+
+/** Best set of a session. */
 export function bestSet(we: WorkoutExercise): SetEntry | null {
+  const type = getExercise(we.exercise_id).type;
   let best: SetEntry | null = null;
   let score = -1;
   for (const s of we.sets) {
     if (!isWorking(s)) continue;
-    const v = e1rm(s.weight, topReps(s)) || topReps(s) || (s.time ?? 0);
+    const v = setScore(s, type);
     if (v > score) {
       score = v;
       best = s;
@@ -295,6 +333,9 @@ export function fmtKg(v: number | null | undefined): string {
   const r = Math.round(v * 100) / 100;
   return `${Number.isInteger(r) ? r : r.toFixed(r * 10 === Math.round(r * 10) ? 1 : 2)}`;
 }
+
+/** '12.4 km/h' */
+export const fmtSpeed = (v: number) => `${(Math.round(v * 10) / 10).toFixed(1)} km/h`;
 
 export function fmtVolume(v: number): string {
   if (v >= 100000) return `${Math.round(v / 1000)}K`;

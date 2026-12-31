@@ -4,7 +4,8 @@ import { create } from 'zustand';
 
 import { supabase } from '@/lib/supabase';
 import { currentUserId, useAuth } from './auth';
-import { REMOTE, TABLES, useData, type TableName } from './data';
+import { allTables, REMOTE, TABLES, useData, type TableName } from './data';
+import { syncPhotos } from './photos';
 import { useSettings } from './settings';
 
 /**
@@ -43,6 +44,7 @@ export async function syncNow(): Promise<void> {
   try {
     const refused = await push(userId);
     await pull();
+    void syncPhotos();
     if (refused) throw refused;
     useSync.setState({ status: 'idle', lastSyncedAt: new Date().toISOString() });
   } catch (e) {
@@ -61,18 +63,24 @@ export async function syncNow(): Promise<void> {
 
 /** A bad value (22…), a broken constraint (23…) or a row that isn't ours (42501): one row is enough to fail a request. */
 const isRowError = (e: { code?: string }) => /^(22|23|42501)/.test(e.code ?? '');
+/** The table itself isn't in the database yet (its migration was not applied). */
+const isNoTable = (e: { code?: string }) => e.code === 'PGRST205' || e.code === '42P01';
 const asError = (e: { code?: string; message: string }) => new Error(`${e.code ?? ''} ${e.message}`);
+
+/** Columns added after the first release: a database without the migration refuses them. */
+const LATER: Partial<Record<TableName, string>> = { exercises: 'photo', metrics: 'size' };
 
 /** Upload rows and mark what arrived as clean. */
 async function send<T extends { id: string; updated_at: string }>(table: TableName, rows: T[]) {
   let sent = rows;
   let { error } = await supabase.from(REMOTE[table]).upsert(sent, { onConflict: 'id' });
-  if (error?.code === 'PGRST204' && table === 'exercises') {
-    // The database has no `photo` column yet (migration 20261221230000): exercises with a picture
-    // wait on the phone, still dirty, and everything else goes up instead of the whole sync failing.
-    sent = sent.filter((r) => !('photo' in r && r.photo));
+  const later = LATER[table];
+  if (error?.code === 'PGRST204' && later) {
+    // The database has no such column yet: rows that use it wait on the phone, still dirty,
+    // and everything else goes up instead of the whole sync failing.
+    sent = sent.filter((r) => !(r as Record<string, unknown>)[later]);
     if (!sent.length) return null;
-    const plain = sent.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'photo')));
+    const plain = sent.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => k !== later)));
     ({ error } = await supabase.from(REMOTE[table]).upsert(plain, { onConflict: 'id' }));
   }
   if (!error) {
@@ -104,6 +112,11 @@ async function push(userId: string): Promise<Error | null> {
       const chunk = rows.slice(i, i + 200);
       const error = await send(table, chunk);
       if (!error) continue;
+      if (isNoTable(error)) {
+        // its rows wait on the phone, the other tables go on
+        refused ??= asError(error);
+        break;
+      }
       if (!isRowError(error)) throw asError(error);
       // one at a time, so that the row at fault holds back only itself
       for (const row of chunk) {
@@ -128,7 +141,8 @@ async function pull() {
         .limit(PAGE);
       if (cursor) q = q.gt('server_updated_at', cursor);
       const { data, error } = await q;
-      if (error) throw new Error(`${error.code ?? ''} ${error.message}`);
+      if (error && isNoTable(error)) break;
+      if (error) throw asError(error);
       if (!data?.length) break;
       useData.getState().mergeRemote(table, data);
       useData.getState().setCursor(table, String(data[data.length - 1].server_updated_at));
@@ -147,12 +161,8 @@ async function bindOwner() {
     else {
       if (Object.keys(d.dirty).length) {
         // Another account's rows that never reached the cloud: park them, never drop them.
-        const { profile, exercises, templates, workouts, metrics } = d;
         try {
-          await AsyncStorage.setItem(
-            `gain-parked-${d.ownerId}`,
-            JSON.stringify({ profile, exercises, templates, workouts, metrics }),
-          );
+          await AsyncStorage.setItem(`gain-parked-${d.ownerId}`, JSON.stringify(allTables(d)));
         } catch {
           return; // couldn't park them: leave everything where it is
         }

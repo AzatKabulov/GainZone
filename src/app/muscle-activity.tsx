@@ -29,6 +29,7 @@ import { goBack } from '@/lib/nav';
 import { useStartedWorkouts } from '@/lib/started';
 import { fmtVolume } from '@/lib/stats';
 import { useNow } from '@/lib/useNow';
+import { useSettings } from '@/store/settings';
 import { alpha, fonts, useTheme } from '@/theme';
 
 const LEGEND_STEPS = [0, 0.25, 0.5, 0.75, 1];
@@ -69,7 +70,9 @@ export default function MuscleActivityScreen() {
   const today = dateKey(new Date(now));
   const history = useStartedWorkouts();
 
-  const summary = useMemo(() => computeMuscleActivity(history, period, today), [history, period, today]);
+  const exLang = useSettings((s) => s.exLang);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the summary holds exercise names in the chosen language
+  const summary = useMemo(() => computeMuscleActivity(history, period, today), [history, period, today, exLang]);
 
   const intensities = useMemo(() => {
     const map = {} as Record<ActivityGroupId, number>;

@@ -65,6 +65,8 @@ export const ACCENT_KEYS = Object.keys(ACCENTS) as AccentKey[];
 
 export const fonts = {
   display: 'BebasNeue_400Regular',
+  /** stands in for `display` where the text is Cyrillic, which Bebas Neue does not have */
+  displayRu: 'Oswald_600SemiBold',
   body: 'Inter_400Regular',
   medium: 'Inter_500Medium',
   semibold: 'Inter_600SemiBold',

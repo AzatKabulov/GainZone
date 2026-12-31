@@ -1,8 +1,9 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import { BUILTIN_BY_ID, BUILTIN_EXERCISES, type ExerciseDef } from '@/data/exercises';
 import { EXERCISE_THUMBS } from '@/data/exerciseThumbs';
 import { useData, type CustomExercise } from '@/store/data';
+import { useSettings } from '@/store/settings';
 
 export function customToDef(c: CustomExercise): ExerciseDef {
   return {
@@ -57,13 +58,15 @@ export function useAllExercises(): ExerciseDef[] {
   );
 }
 
-/** Display name (the app is English-only; Russian names are kept for search). */
-export function exName(e: ExerciseDef): string {
-  return e.en;
+/** Name in the language chosen in Settings. Both names are always searchable. */
+export function exName(e: ExerciseDef, lang = useSettings.getState().exLang): string {
+  return lang === 'ru' ? e.name : e.en;
 }
 
-export function useExName() {
-  return exName;
+/** exName for components: they redraw when the language is switched. */
+export function useExName(): (e: ExerciseDef) => string {
+  const lang = useSettings((s) => s.exLang);
+  return useCallback((e: ExerciseDef) => exName(e, lang), [lang]);
 }
 
 /** Small picture for lists: your own picture or a still of the animation (null for exercises without either). */
