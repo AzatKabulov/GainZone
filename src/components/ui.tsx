@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect, type ComponentProps, type ReactNode, type Ref } from 'react';
+import { Fragment, useEffect, type ComponentProps, type ReactNode, type Ref } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -55,26 +55,37 @@ const VARIANTS: Record<Variant, TextStyle> = {
   mono: { fontFamily: fonts.mono, fontSize: 12.5, lineHeight: 17, letterSpacing: 0.4 },
 };
 
+const EMOJI = /((?:[\u{1F000}-\u{1FAFF}\u{2300}-\u{23FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]\u{FE0F}?\u{200D}?)+)/u;
+
+/**
+ * The display font's lines leave little room above its capitals (0.7 em), so a full-size emoji in a
+ * name gets its top cut off. This draws emoji at the height of the capitals instead.
+ */
+export function fitEmoji(children: ReactNode, fontSize: number): ReactNode {
+  if (Array.isArray(children)) return children.map((child, i) => <Fragment key={i}>{fitEmoji(child, fontSize)}</Fragment>);
+  if (typeof children !== 'string') return children;
+  const parts = children.split(EMOJI);
+  if (parts.length === 1) return children;
+  // the captured emoji are the odd pieces
+  return parts.map((part, i) => (i % 2 ? <Text key={i} style={{ fontSize: Math.round(fontSize * 0.7) }}>{part}</Text> : part));
+}
+
 export function Txt({
   variant = 'body',
   color,
   size,
   style,
+  children,
   ...rest
 }: TextProps & { variant?: Variant; color?: string; size?: number }) {
   const { c } = useTheme();
   const base = VARIANTS[variant];
   const dim = variant === 'label';
+  const sized = size ? { fontSize: size, lineHeight: Math.round(size * (base.fontFamily === fonts.display ? 1 : 1.35)) } : null;
   return (
-    <Text
-      {...rest}
-      style={[
-        base,
-        { color: color ?? (dim ? c.textDim : c.text) },
-        size ? { fontSize: size, lineHeight: Math.round(size * (base.fontFamily === fonts.display ? 1 : 1.35)) } : null,
-        style,
-      ]}
-    />
+    <Text {...rest} style={[base, { color: color ?? (dim ? c.textDim : c.text) }, sized, style]}>
+      {base.fontFamily === fonts.display ? fitEmoji(children, StyleSheet.flatten([base, sized, style])?.fontSize ?? 24) : children}
+    </Text>
   );
 }
 

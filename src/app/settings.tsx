@@ -167,7 +167,7 @@ export default function SettingsScreen() {
                 <Text style={{ fontFamily: fonts.mono, fontSize: 12, color: c.text }}>{fmtRest(settings.defaultRest)}</Text>
               </Press>
             </Row>
-            <Row icon="volume-high-outline" title="Rest timer sound" sub="Chime when rest is over — even on silent">
+            <Row icon="volume-high-outline" title="Rest timer sound" sub="Your iPhone’s default alert sound">
               <Toggle value={settings.sound} onChange={(v) => settings.set({ sound: v })} />
             </Row>
             <Row icon="notifications-outline" title="Notifications" sub="Rest alerts while the phone is locked">

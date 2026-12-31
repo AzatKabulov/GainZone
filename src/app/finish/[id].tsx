@@ -9,7 +9,7 @@ import { DurationSheet } from '@/components/DurationSheet';
 import { Delta } from '@/components/charts';
 import { FxHost } from '@/components/FxHost';
 import { FieldLabel, heatColors, Stat } from '@/components/kit';
-import { Button, Card, Input, Press, Section, Txt } from '@/components/ui';
+import { Button, Card, fitEmoji, Input, Press, Section, Txt } from '@/components/ui';
 import { MUSCLE_IDS, MUSCLES, type MuscleId } from '@/data/muscles';
 import { todayKey } from '@/lib/date';
 import { getExercise, useExName } from '@/lib/exercise';
@@ -104,7 +104,7 @@ export default function FinishScreen() {
             WORKOUT COMPLETE
           </Txt>
           <Text adjustsFontSizeToFit numberOfLines={2} minimumFontScale={0.45} style={{ fontFamily: fonts.display, fontSize: 62, lineHeight: 60, letterSpacing: 0.5, color: c.text, marginTop: 8 }}>
-            {w.name.toUpperCase()}
+            {fitEmoji(w.name.toUpperCase(), 62)}
             <Text style={{ color: accent }}>.</Text>
           </Text>
         </Animated.View>
