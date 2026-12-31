@@ -7,7 +7,7 @@ import { LineChart } from '@/components/charts';
 import { ExerciseThumb, Stat } from '@/components/kit';
 import { BUILD } from '@/lib/build';
 import { Button, Card, displayFont, IconBtn, Press, ProgressBar, Screen, ScreenTitle, Section, TAB_BAR_SPACE, Txt, type IconName } from '@/components/ui';
-import { dateKey, diffDays, todayKey } from '@/lib/date';
+import { dateKey, diffDays, startOfWeek, todayKey } from '@/lib/date';
 import { getExercise, useExName } from '@/lib/exercise';
 import { MEASURES, seriesOf, type Measure, type Point } from '@/lib/measure';
 import { bmi, metricsSorted, useProfile } from '@/lib/profile';
@@ -63,7 +63,7 @@ export default function ProfileScreen() {
         .reduce<{ m: Measure; p: Point } | null>((top, x) => (!top || x.p.date > top.p.date ? x : top), null),
     [metrics],
   );
-  const photoCount = useData((s) => Object.values(s.photos).filter((p) => !p.deleted).length);
+  const stretched = useData((s) => Object.values(s.stretches).filter((x) => !x.deleted && dateKey(new Date(x.started_at)) >= startOfWeek(todayKey())).length);
   const latest = ms[ms.length - 1];
   const first = ms[0];
   const totals = useMemo(() => {
@@ -147,7 +147,7 @@ export default function ProfileScreen() {
         </Card>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
           <BodyLink icon="resize-outline" title="MEASUREMENTS" sub={tape ? `${tape.m.label} ${fmtKg(tape.p.value)} ${tape.m.unit.toLowerCase()}` : 'Chest, arms, thighs…'} onPress={() => router.push('/body')} />
-          <BodyLink icon="images-outline" title="PHOTOS" sub={photoCount ? `${photoCount} ${photoCount === 1 ? 'photo' : 'photos'} · before / after` : 'Before / after'} onPress={() => router.push('/photos')} />
+          <BodyLink icon="leaf-outline" title="STRETCHING" sub={stretched ? `${stretched} this week` : 'Routines with a timer'} onPress={() => router.push('/stretch')} />
         </View>
 
         {/* records */}

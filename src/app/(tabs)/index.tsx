@@ -9,7 +9,6 @@ import { WeeklyCard, type RingSpec } from '@/components/WeeklyCard';
 import { GroupTile } from '@/components/GroupTile';
 import { ProgressSection } from '@/components/ProgressSection';
 import { StuckSection } from '@/components/StuckSection';
-import { QuickRow } from '@/components/QuickRow';
 import { Empty, IconBtn, Screen, ScreenTitle, Section, TAB_BAR_SPACE } from '@/components/ui';
 import { dateKey, relativeLabel, startOfWeek, todayKey } from '@/lib/date';
 import {
@@ -111,14 +110,14 @@ export default function DashboardScreen() {
           kicker={`${relativeLabel(todayKey())}${name ? ` · ${name.toUpperCase()}` : ''}`}
           title="DASHBOARD"
           right={
-            <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flexDirection: 'row', gap: 7 }}>
+              <IconBtn icon="body-outline" accessibilityLabel="Muscle Activity" onPress={() => router.push('/muscle-activity')} />
+              <IconBtn icon="images-outline" accessibilityLabel="Progress photos" onPress={() => router.push('/photos')} />
               <IconBtn icon="calendar-outline" accessibilityLabel="Workout Activity" onPress={() => router.push('/habit/workouts')} />
               <IconBtn icon="options-outline" accessibilityLabel="Customize Dashboard" onPress={() => setCustomize(true)} />
             </View>
           }
         />
-
-        <QuickRow />
 
         {sections.length === 0 ? (
           <Empty icon="grid-outline" title="NOTHING TO SHOW" text="Every section is switched off." action="CUSTOMIZE" onAction={() => setCustomize(true)} />

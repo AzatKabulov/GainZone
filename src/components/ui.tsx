@@ -508,9 +508,14 @@ export function ScreenTitle({
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', paddingTop: 10, marginBottom: 18 }}>
       <View style={{ flex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: 14 }}>
-        <View>
-          {kicker ? <Txt variant="label">{kicker}</Txt> : null}
-          <Txt variant="display" style={{ marginTop: 6 }}>
+        <View style={{ flexShrink: 1 }}>
+          {kicker ? (
+            <Txt variant="label" numberOfLines={1}>
+              {kicker}
+            </Txt>
+          ) : null}
+          {/* next to four buttons on a narrow phone the title gets a little smaller instead of wrapping */}
+          <Txt variant="display" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ marginTop: 6 }}>
             {title}
             <Text style={{ color: accent }}>.</Text>
           </Txt>
