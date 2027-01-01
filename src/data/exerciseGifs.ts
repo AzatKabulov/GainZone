@@ -78,6 +78,7 @@ export const EXERCISE_GIFS: Record<string, number> = {
   'diamond_pushup': require('../../assets/exgif/diamond_pushup.gif'), // diamond push-up
   'dips_chest': require('../../assets/exgif/dips_chest.gif'), // chest dip
   'dips_triceps': require('../../assets/exgif/dips_triceps.gif'), // triceps dip
+  'dips_triceps_weighted': require('../../assets/exgif/dips_triceps.gif'), // same movement, no weight shown
   'dips_weighted': require('../../assets/exgif/dips_weighted.gif'), // weighted tricep dips
   'donkey_calf_raise': require('../../assets/exgif/donkey_calf_raise.gif'), // donkey calf raise
   'drag_curl': require('../../assets/exgif/drag_curl.gif'), // barbell drag curl

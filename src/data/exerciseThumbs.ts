@@ -76,6 +76,7 @@ export const EXERCISE_THUMBS: Record<string, number> = {
   'diamond_pushup': require('../../assets/exthumb/diamond_pushup.jpg'),
   'dips_chest': require('../../assets/exthumb/dips_chest.jpg'),
   'dips_triceps': require('../../assets/exthumb/dips_triceps.jpg'),
+  'dips_triceps_weighted': require('../../assets/exthumb/dips_triceps.jpg'),
   'dips_weighted': require('../../assets/exthumb/dips_weighted.jpg'),
   'donkey_calf_raise': require('../../assets/exthumb/donkey_calf_raise.jpg'),
   'drag_curl': require('../../assets/exthumb/drag_curl.jpg'),

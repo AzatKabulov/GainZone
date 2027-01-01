@@ -2,6 +2,7 @@ import { CHEST, BACK, SHOULDERS, TRAPS } from './ex_upper';
 import { BICEPS, TRICEPS, FOREARMS } from './ex_arms';
 import { ABS, LEGS, CARDIO } from './ex_lower';
 import type { ExerciseDef } from './exerciseTypes';
+import { HEVY_NAMES } from './hevyNames';
 import { MUSCLES, MuscleId, setCredit } from './muscles';
 
 export * from './exerciseTypes';
@@ -12,6 +13,11 @@ function normalize(e: ExerciseDef): ExerciseDef {
   const m: ExerciseDef['m'] = {};
   for (const [k, v] of Object.entries(e.m)) m[k as MuscleId] = Math.round(((v ?? 0) / total) * 100);
   return { ...e, m };
+}
+
+function withHevyNames(e: ExerciseDef): ExerciseDef {
+  const names = HEVY_NAMES[e.id];
+  return names ? { ...e, aka: [...(e.aka ?? []), ...names] } : e;
 }
 
 export const BUILTIN_EXERCISES: ExerciseDef[] = [
@@ -25,7 +31,9 @@ export const BUILTIN_EXERCISES: ExerciseDef[] = [
   ...ABS,
   ...LEGS,
   ...CARDIO,
-].map(normalize);
+]
+  .map(normalize)
+  .map(withHevyNames);
 
 export const BUILTIN_BY_ID: Record<string, ExerciseDef> = Object.fromEntries(
   BUILTIN_EXERCISES.map((e) => [e.id, e]),

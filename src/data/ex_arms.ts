@@ -115,6 +115,9 @@ export const TRICEPS: ExerciseDef[] = [
   ex('dips_triceps', 'Брусья на трицепс', 'Triceps Dip', 'triceps', 'bodyweight',
     { triceps: 55, chest_lower: 25, delts_front: 20 },
     { type: 'bw_reps', rest: 120 }),
+  ex('dips_triceps_weighted', 'Брусья на трицепс с весом', 'Weighted Triceps Dip', 'triceps', 'bodyweight',
+    { triceps: 55, chest_lower: 25, delts_front: 20 },
+    { type: 'bw_reps', rest: 150 }),
   ex('diamond_pushup', 'Алмазные отжимания', 'Diamond Push Up', 'triceps', 'bodyweight',
     { triceps: 50, chest_mid: 25, delts_front: 18, abs: 7 },
     { type: 'bw_reps', rest: 90, aka: ['алмазные отжимания узким хватом', 'отжимания узким хватом'] }),
@@ -139,6 +142,8 @@ export const TRICEPS: ExerciseDef[] = [
 
 export const FOREARMS: ExerciseDef[] = [
   ex('reverse_curl', 'Обратные сгибания со штангой', 'Reverse Curl (Barbell)', 'forearms', 'barbell',
+    { forearms: 60, biceps: 40 }),
+  ex('cable_reverse_curl', 'Обратные сгибания на блоке', 'Reverse Curl (Cable)', 'forearms', 'cable',
     { forearms: 60, biceps: 40 }),
   ex('zottman_curl', 'Сгибания Зоттмана', 'Zottman Curl', 'forearms', 'dumbbell',
     { forearms: 50, biceps: 50 }),
