@@ -2,14 +2,17 @@ import { GLView, type ExpoWebGLRenderingContext } from 'expo-gl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GestureDetector, useExclusiveGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
-import { useReducedMotion } from 'react-native-reanimated';
+import { useReducedMotion, useSharedValue } from 'react-native-reanimated';
 import * as THREE from 'three';
 
+import { MuscleCallout } from '@/components/MuscleCallout';
 import anatomyMeshJson from '@/data/anatomyMesh.json';
 import {
   decodeAnatomyGzm2,
+  muscleAnchors,
   resolveMannequinHitMuscle,
   type DecodedMannequinModel,
+  type MuscleAnchor,
 } from '@/lib/anatomyMeshLoader';
 import { haptic } from '@/lib/haptics';
 import { MANNEQUIN_FRAG, MANNEQUIN_VERT } from '@/lib/mannequinShader';
@@ -34,6 +37,8 @@ export interface MuscleBody3DProps {
   onFacingChange?: (side: 'front' | 'back') => void;
   /** Height of the interactive 3D stage in logical points. */
   height: number;
+  /** Written beside the selected muscle, on a line that comes out of it. */
+  callout?: { title: string; value: string; unit: string } | null;
 }
 
 /* ─────────────────────────── Runtime Types & Color Helpers ─────────────────────────── */
@@ -87,6 +92,13 @@ interface SceneRuntime {
   clockElapsed: number;
   selected: ActivityGroupId | null;
   reducedMotion: boolean;
+  /** Where the label line of the selected muscle can start. */
+  anchors: Record<string, MuscleAnchor[]>;
+  /**
+   * The line as drawn now: its start, the side its label is on, how visible it is, which point it
+   * uses, and what the overlay was last told (so a still model sends it nothing).
+   */
+  line: { x: number; y: number; side: 'left' | 'right'; show: number; anchor: number; muscle: ActivityGroupId | null; sentX: number; sentY: number; sentShow: number };
 }
 
 const _tmpAccent = new THREE.Color();
@@ -95,6 +107,44 @@ const _tmpMuted = new THREE.Color();
 
 function shortestAngleDiff(from: number, to: number): number {
   return (((to - from + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+}
+
+const _point = new THREE.Vector3();
+const _normal = new THREE.Vector3();
+const _toCamera = new THREE.Vector3();
+
+/**
+ * Where the selected muscle shows on the stage right now (in points), or null while it is turned away.
+ * Of its points the one facing the camera most wins, the right half on a tie; the one in use is
+ * held on to so the line doesn't jump about.
+ */
+function locateMuscle(rt: SceneRuntime, width: number, height: number): { x: number; y: number } | null {
+  const anchors = rt.selected ? rt.anchors[rt.selected] : undefined;
+  if (!anchors || width <= 0) return null;
+  rt.bodyGroup.updateMatrixWorld(true);
+
+  let best = -1;
+  let bestScore = -Infinity;
+  let bestFacing = 0;
+  let x = 0;
+  let y = 0;
+  for (let i = 0; i < anchors.length; i++) {
+    _point.fromArray(anchors[i].point).applyMatrix4(rt.bodyMesh.matrixWorld);
+    _normal.fromArray(anchors[i].normal).transformDirection(rt.bodyMesh.matrixWorld);
+    const facing = _normal.dot(_toCamera.copy(rt.camera.position).sub(_point).normalize());
+    _point.project(rt.camera);
+    const score = facing + 0.3 * _point.x + (i === rt.line.anchor && rt.line.muscle === rt.selected ? 0.25 : 0);
+    if (score > bestScore) {
+      best = i;
+      bestScore = score;
+      bestFacing = facing;
+      x = ((_point.x + 1) / 2) * width;
+      y = ((1 - _point.y) / 2) * height;
+    }
+  }
+  if (bestFacing < 0.25) return null;
+  rt.line.anchor = best;
+  return { x, y };
 }
 
 /**
@@ -198,10 +248,16 @@ export function MuscleBody3D({
   targetNonce = 0,
   onFacingChange,
   height,
+  callout = null,
 }: MuscleBody3DProps) {
   const { isDark, accent } = useTheme();
   const reducedMotion = useReducedMotion();
   const [glError, setGlError] = useState(false);
+  const [stageWidth, setStageWidth] = useState(0);
+  const [lineSide, setLineSide] = useState<'left' | 'right'>('right');
+  const lineX = useSharedValue(0);
+  const lineTop = useSharedValue(0);
+  const lineShow = useSharedValue(0);
 
   const layoutRef = useRef({ width: 0, height: 0 });
   const runtimeRef = useRef<SceneRuntime | null>(null);
@@ -524,6 +580,8 @@ export function MuscleBody3D({
         clockElapsed: 0,
         selected: latestRef.current.selected,
         reducedMotion: latestRef.current.reducedMotion,
+        anchors: muscleAnchors(model),
+        line: { x: 0, y: 0, side: 'right', show: 0, anchor: -1, muscle: null, sentX: 0, sentY: 0, sentShow: 0 },
       };
       applyThemeUniforms(rt, accentHex, dark);
       runtimeRef.current = rt;
@@ -599,6 +657,30 @@ export function MuscleBody3D({
           s.z += (g.selected - s.z) * blend;
         }
 
+        // the label line follows its muscle as the body turns
+        const at = locateMuscle(rt, layoutRef.current.width, layoutRef.current.height);
+        const line = rt.line;
+        if (at) {
+          // a newly picked muscle, or one coming back into view, starts where it is
+          const fresh = line.muscle !== rt.selected || line.show < 0.05;
+          const follow = fresh || rt.reducedMotion ? 1 : 1 - Math.exp(-16 * dt);
+          line.x = Math.abs(at.x - line.x) < 0.1 ? at.x : line.x + (at.x - line.x) * follow;
+          line.y = Math.abs(at.y - line.y) < 0.1 ? at.y : line.y + (at.y - line.y) * follow;
+          line.muscle = rt.selected;
+          // the label goes to the muscle's side of the body; the margin stops it flickering at the middle
+          const middle = layoutRef.current.width / 2;
+          const side = at.x > middle + 8 ? 'right' : at.x < middle - 8 ? 'left' : line.side;
+          if (side !== line.side) {
+            line.side = side;
+            setLineSide(side);
+          }
+          if (line.x !== line.sentX) lineX.set((line.sentX = line.x));
+          if (line.y !== line.sentY) lineTop.set((line.sentY = line.y));
+        }
+        const show = at ? 1 : 0;
+        line.show = rt.reducedMotion || Math.abs(show - line.show) < 0.01 ? show : line.show + (show - line.show) * (1 - Math.exp(-12 * dt));
+        if (line.show !== line.sentShow) lineShow.set((line.sentShow = line.show));
+
         renderer.render(scene, camera);
         gl.endFrameEXP();
       };
@@ -607,7 +689,7 @@ export function MuscleBody3D({
     } catch {
       setGlError(true);
     }
-  }, []);
+  }, [lineX, lineTop, lineShow]);
 
   if (glError) {
     return <View style={{ height, alignItems: 'center', justifyContent: 'center' }} />;
@@ -622,6 +704,7 @@ export function MuscleBody3D({
             width: e.nativeEvent.layout.width,
             height: e.nativeEvent.layout.height,
           };
+          setStageWidth(e.nativeEvent.layout.width);
         }}
       >
         <GLView
@@ -629,6 +712,19 @@ export function MuscleBody3D({
           msaaSamples={4}
           onContextCreate={onContextCreate}
         />
+        {selected && callout && stageWidth > 0 ? (
+          <MuscleCallout
+            x={lineX}
+            y={lineTop}
+            show={lineShow}
+            side={lineSide}
+            width={stageWidth}
+            height={height}
+            title={callout.title}
+            value={callout.value}
+            unit={callout.unit}
+          />
+        ) : null}
       </View>
     </GestureDetector>
   );

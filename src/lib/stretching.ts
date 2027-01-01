@@ -1,6 +1,7 @@
-import { MUSCLES, type MuscleId } from '@/data/muscles';
+import { MUSCLES, setCredit, type MuscleId } from '@/data/muscles';
 import { STRETCH_BY_ID, STRETCH_ROUTINES, STRETCHES, type Stretch } from '@/data/stretches';
-import { addExerciseToMuscles, emptyMuscleStats } from '@/lib/stats';
+import { getExercise } from '@/lib/exercise';
+import { isWorking } from '@/lib/stats';
 import type { StretchSession, Workout } from '@/store/data';
 
 export const HOLDS = [20, 30, 45, 60];
@@ -36,9 +37,16 @@ const DAY = 24 * 60 * 60 * 1000;
 export function afterWorkout(history: Workout[], now = Date.now()): { workout: Workout; moves: string[] } | null {
   const workout = history[0];
   if (!workout || now - Date.parse(workout.ended_at ?? workout.started_at) > DAY) return null;
-  const stats = emptyMuscleStats();
-  for (const we of workout.exercises) addExerciseToMuscles(stats, we, workout.started_at);
-  const need = new Map((Object.entries(stats) as [MuscleId, { sets: number }][]).filter(([, s]) => s.sets > 0).map(([m, s]) => [m, s.sets]));
+  // what the muscles felt, helpers included: this picks stretches, it is not a set count
+  const need = new Map<MuscleId, number>();
+  for (const we of workout.exercises) {
+    const n = we.sets.filter(isWorking).length;
+    if (!n) continue;
+    for (const [m, share] of Object.entries(getExercise(we.exercise_id).m) as [MuscleId, number][]) {
+      const credit = setCredit(share);
+      if (credit) need.set(m, (need.get(m) ?? 0) + n * credit);
+    }
+  }
   const moves: string[] = [];
   while (moves.length < 6) {
     let top: { id: string; score: number } | null = null;

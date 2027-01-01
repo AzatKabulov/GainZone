@@ -1,5 +1,5 @@
 import type { LogType } from '@/data/exerciseTypes';
-import { MUSCLE_IDS, setCredit, type MuscleId } from '@/data/muscles';
+import { MUSCLE_IDS, setMuscle, type MuscleId } from '@/data/muscles';
 import { addDays, dateKey, startOfWeek, todayKey } from '@/lib/date';
 import type { SetEntry, Workout, WorkoutExercise } from '@/store/data';
 import { getExercise } from './exercise';
@@ -211,8 +211,6 @@ export function bestSet(we: WorkoutExercise): SetEntry | null {
 
 export interface MuscleStat {
   sets: number;
-  direct: number;
-  indirect: number;
   reps: number;
   volume: number;
   lastAt: string | null;
@@ -221,29 +219,23 @@ export interface MuscleStat {
 
 export function emptyMuscleStats(): Record<MuscleId, MuscleStat> {
   return Object.fromEntries(
-    MUSCLE_IDS.map((m) => [m, { sets: 0, direct: 0, indirect: 0, reps: 0, volume: 0, lastAt: null, byExercise: {} }]),
+    MUSCLE_IDS.map((m) => [m, { sets: 0, reps: 0, volume: 0, lastAt: null, byExercise: {} }]),
   ) as Record<MuscleId, MuscleStat>;
 }
 
 export function addExerciseToMuscles(stats: Record<MuscleId, MuscleStat>, we: WorkoutExercise, at: string) {
   const ex = getExercise(we.exercise_id);
   const working = we.sets.filter(isWorking);
-  if (!working.length) return;
-  for (const [mid, pct] of Object.entries(ex.m) as [MuscleId, number][]) {
-    const credit = setCredit(pct);
-    if (!credit) continue;
-    const st = stats[mid];
-    const n = working.length * credit;
-    st.sets += n;
-    if (credit === 1) st.direct += working.length;
-    else st.indirect += working.length;
-    for (const s of working) {
-      st.reps += setReps(s) * credit;
-      st.volume += setVolume(s, ex.type) * (pct / 100);
-    }
-    if (!st.lastAt || at > st.lastAt) st.lastAt = at;
-    st.byExercise[we.exercise_id] = (st.byExercise[we.exercise_id] ?? 0) + working.length;
+  const mid = setMuscle(ex);
+  if (!working.length || !mid) return;
+  const st = stats[mid];
+  st.sets += working.length;
+  for (const s of working) {
+    st.reps += setReps(s);
+    st.volume += setVolume(s, ex.type);
   }
+  if (!st.lastAt || at > st.lastAt) st.lastAt = at;
+  st.byExercise[we.exercise_id] = (st.byExercise[we.exercise_id] ?? 0) + working.length;
 }
 
 /** Sets per muscle over the last `days` days (0 = all time). */

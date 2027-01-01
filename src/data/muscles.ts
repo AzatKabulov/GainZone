@@ -268,7 +268,17 @@ export const GROUP_NAME: Record<GroupId, string> = Object.fromEntries(
   GROUPS.map((g) => [g.id, g.name]),
 ) as Record<GroupId, string>;
 
-/** Set credit for a muscle by its share in an exercise. */
+/**
+ * Where a working set of an exercise counts: in the exercise's own group, on the part of it the
+ * exercise works hardest. Muscles that only help get no sets, so the sets of all muscles add up to
+ * the sets you did. Cardio counts for no muscle.
+ */
+export function setMuscle(ex: { group: GroupId; m: Partial<Record<MuscleId, number>> }): MuscleId | null {
+  const parts = GROUPS.find((g) => g.id === ex.group)?.muscles ?? [];
+  return parts.reduce<MuscleId | null>((best, id) => (best && (ex.m[best] ?? 0) >= (ex.m[id] ?? 0) ? best : id), null);
+}
+
+/** How much a muscle does in an exercise, by its share: 1 prime mover, 0.5 helper. Not a set count. */
 export function setCredit(share: number): number {
   if (share >= 25) return 1;
   if (share >= 10) return 0.5;

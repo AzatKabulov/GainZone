@@ -5,7 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BarChart } from '@/components/charts';
 import { SheetHeader, Stat } from '@/components/kit';
-import { Button, Card, Section, Txt } from '@/components/ui';
+import { PartTiles } from '@/components/PartTiles';
+import { Button, Card, Section } from '@/components/ui';
 import { MUSCLES } from '@/data/muscles';
 import { groupDaily, groupInfo, sumDays } from '@/lib/dashboard';
 import { addDays, diffDays, startOfWeek, todayKey } from '@/lib/date';
@@ -50,21 +51,10 @@ export default function MuscleGroupScreen() {
         <Card>
           <BarChart data={weeks} />
         </Card>
-        {info?.muscles.length ? (
+        {info && info.muscles.length > 1 ? (
           <>
             <Section label="MUSCLES · 30 DAYS" style={{ marginTop: 24, marginBottom: 12 }} />
-            <Card style={{ paddingVertical: 4 }}>
-              {info.muscles.map((m, i) => (
-                <View key={m} style={{ flexDirection: 'row', paddingVertical: 11, borderTopWidth: i ? 1 : 0, borderTopColor: c.border }}>
-                  <Txt variant="title" style={{ flex: 1, fontSize: 14.5 }}>
-                    {MUSCLES[m].en}
-                  </Txt>
-                  <Txt variant="mono" color={c.textDim}>
-                    {Math.round(m30[m].sets * 10) / 10} SETS
-                  </Txt>
-                </View>
-              ))}
-            </Card>
+            <PartTiles parts={info.muscles.map((m) => ({ id: m, name: MUSCLES[m].en, sets: m30[m].sets }))} />
           </>
         ) : null}
         <Button

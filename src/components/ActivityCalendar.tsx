@@ -6,7 +6,7 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { Easing, FadeIn, interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { GROUP_NAME, type GroupId, type MuscleId, MUSCLES } from '@/data/muscles';
+import { GROUP_NAME, type GroupId } from '@/data/muscles';
 import { addDays, dateKey, dayNum, diffDays, monthLong, relativeLabel, startOfWeek, todayKey } from '@/lib/date';
 import { getExercise, useExName } from '@/lib/exercise';
 import { createPastWorkout } from '@/lib/workout';
@@ -23,21 +23,14 @@ const DOW = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 /** Height of a day: room for a rating ring with the workout's name under it. */
 const CELL = 46;
 
-/** Main muscle groups a workout hit (primary movers only), most sets first. */
+/** Muscle groups a workout trained (each exercise's own group), most sets first. */
 export function workoutGroups(w: Workout): GroupId[] {
   const sets: Partial<Record<GroupId, number>> = {};
   for (const we of w.exercises) {
     const n = we.sets.filter(isWorking).length;
     if (!n) continue;
-    const ex = getExercise(we.exercise_id);
-    const seen = new Set<GroupId>();
-    for (const [m, pct] of Object.entries(ex.m) as [MuscleId, number][]) {
-      if (pct < 25) continue;
-      const g = MUSCLES[m].group;
-      if (seen.has(g)) continue;
-      seen.add(g);
-      sets[g] = (sets[g] ?? 0) + n;
-    }
+    const g = getExercise(we.exercise_id).group;
+    sets[g] = (sets[g] ?? 0) + n;
   }
   return (Object.keys(sets) as GroupId[]).sort((a, b) => (sets[b] ?? 0) - (sets[a] ?? 0));
 }

@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Equip, ExerciseDef } from '@/data/exerciseTypes';
 import { EQUIP_NAME } from '@/data/exerciseTypes';
 import { MUSCLE_ICONS } from '@/data/muscleIcons';
-import type { MuscleId } from '@/data/muscles';
+import { MUSCLES, setMuscle, type MuscleId } from '@/data/muscles';
 import { alpha, fonts, useTheme } from '@/theme';
 import { Backdrop, SheetGrab, SheetModal, SheetPanel, useSheetDrag } from './Backdrop';
 import { EquipIcon } from './EquipIcon';
@@ -51,7 +51,11 @@ export function matchMuscle(ex: ExerciseDef, f: string | null): boolean {
   if (f === 'cardio') return ex.group === 'cardio';
   const mf = MUSCLE_FILTERS.find((x) => x.id === f);
   if (!mf) return true;
-  return mf.muscles.some((m) => (ex.m[m] ?? 0) >= 25);
+  // only exercises of that group, so what you pick from a muscle's list counts for it
+  if (ex.group !== MUSCLES[mf.muscles[0]].group) return false;
+  // one part of a bigger group (lats, quads…): the exercises that work it
+  const counts = setMuscle(ex);
+  return mf.muscles.some((m) => m === counts || (ex.m[m] ?? 0) >= 25);
 }
 
 export function matchEquip(ex: ExerciseDef, e: Equip | null): boolean {

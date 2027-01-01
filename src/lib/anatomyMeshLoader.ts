@@ -241,3 +241,54 @@ export function resolveMannequinHitMuscle(
 
   return bestIdx > 0 ? model.muscleNames[bestIdx - 1] : null;
 }
+
+export interface MuscleAnchor {
+  point: [number, number, number];
+  normal: [number, number, number];
+}
+
+/**
+ * Points on the skin where a label line can start, per muscle: the middle of what it shows to the
+ * front, to the back and to the outer side, on each half of the body.
+ */
+export function muscleAnchors(model: DecodedMannequinModel): Record<string, MuscleAnchor[]> {
+  const normals = model.geometry.getAttribute('normal').array;
+  const pos = model.positions;
+  const patches = new Map<string, { muscle: number; verts: number[] }>();
+
+  for (let v = 0; v < model.vertCount; v++) {
+    const muscle = model.primaryIdx[v];
+    // well inside the muscle, not on its outline
+    if (!muscle || model.primaryWeight[v] < 192) continue;
+    const half = pos[v * 3] >= 0 ? 1 : -1;
+    const nz = normals[v * 3 + 2];
+    const face = nz > 0.7 ? 'front' : nz < -0.7 ? 'back' : normals[v * 3] * half > 0.7 ? 'side' : null;
+    if (!face) continue;
+    const key = `${muscle}:${half}:${face}`;
+    let patch = patches.get(key);
+    if (!patch) patches.set(key, (patch = { muscle, verts: [] }));
+    patch.verts.push(v);
+  }
+
+  const out: Record<string, MuscleAnchor[]> = {};
+  for (const { muscle, verts } of patches.values()) {
+    if (verts.length < 6) continue;
+    const mid = [0, 0, 0];
+    for (const v of verts) for (let k = 0; k < 3; k++) mid[k] += pos[v * 3 + k] / verts.length;
+    // the middle of a curved patch lies under the skin: take the vertex nearest to it
+    let best = verts[0];
+    let bestD = Infinity;
+    for (const v of verts) {
+      const d = Math.hypot(pos[v * 3] - mid[0], pos[v * 3 + 1] - mid[1], pos[v * 3 + 2] - mid[2]);
+      if (d < bestD) {
+        bestD = d;
+        best = v;
+      }
+    }
+    (out[model.muscleNames[muscle - 1]] ??= []).push({
+      point: [pos[best * 3], pos[best * 3 + 1], pos[best * 3 + 2]],
+      normal: [normals[best * 3], normals[best * 3 + 1], normals[best * 3 + 2]],
+    });
+  }
+  return out;
+}

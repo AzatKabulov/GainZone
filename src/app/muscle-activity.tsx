@@ -7,9 +7,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MuscleBody3D } from '@/components/MuscleBody3D';
 import { MusclePicture } from '@/components/MusclePicture';
+import { PartTiles } from '@/components/PartTiles';
 import { Divider, SheetHeader, Stat, Tag } from '@/components/kit';
 import { Card, Press, ProgressBar, Section, Txt } from '@/components/ui';
 import { MUSCLE_ICONS, type MuscleArt } from '@/data/muscleIcons';
+import { MUSCLES } from '@/data/muscles';
 import { dateKey, diffDays } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
 import { MOVE } from '@/lib/motion';
@@ -23,7 +25,6 @@ import {
   type ActivityGroupId,
   type ActivityGroupStat,
   type ActivityPeriod,
-  type ActivitySubMuscleStat,
 } from '@/lib/muscleActivity';
 import { goBack } from '@/lib/nav';
 import { useStartedWorkouts } from '@/lib/started';
@@ -192,6 +193,11 @@ export default function MuscleActivityScreen() {
             targetNonce={rotationCmd.nonce}
             onFacingChange={setFacing}
             height={stageHeight}
+            callout={
+              selectedStat
+                ? { title: selectedStat.def.name.toUpperCase(), value: fmtSets(selectedStat.sets), unit: selectedStat.sets === 1 ? 'SET' : 'SETS' }
+                : null
+            }
           />
 
           {/* Top overlay: active muscle indicator / gesture hint + Anterior/Posterior switcher */}
@@ -399,7 +405,7 @@ export default function MuscleActivityScreen() {
           color={c.textFaint}
           style={{ textAlign: 'center', fontSize: 9.5, letterSpacing: 1.2, marginTop: 14 }}
         >
-          WORKING SETS ONLY · WARM-UPS EXCLUDED
+          EACH WORKING SET COUNTS ONCE · WARM-UPS EXCLUDED
         </Txt>
       </ScrollView>
     </View>
@@ -483,41 +489,6 @@ function SetCount({ sets }: { sets: number }) {
       <Text style={{ fontFamily: fonts.mono, fontSize: 9.5, letterSpacing: 1, color: sets > 0 ? c.textDim : c.textFaint }}>
         {sets === 1 ? 'SET' : 'SETS'}
       </Text>
-    </View>
-  );
-}
-
-/* ─────────────────────────── Upper / mid / lower (and other parts) ─────────────────────────── */
-
-function PartBreakdown({ parts }: { parts: ActivitySubMuscleStat[] }) {
-  const { c, accent, isDark } = useTheme();
-  const max = Math.max(1, ...parts.map((p) => p.sets));
-  return (
-    <View style={{ marginTop: 14, gap: 12 }}>
-      {parts.map((part) => (
-        <View key={part.id}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-            <Txt variant="title" color={part.sets > 0 ? c.text : c.textDim} style={{ flex: 1, fontSize: 14.5 }}>
-              {part.name}
-            </Txt>
-            <SetCount sets={part.sets} />
-          </View>
-          <ProgressBar
-            value={part.sets > 0 ? Math.max(0.06, part.sets / max) : 0}
-            height={5}
-            color={accent}
-            track={isDark ? c.surface3 : c.surface2}
-          />
-          {part.exercises.length > 0 ? (
-            <Txt variant="small" color={c.textDim} numberOfLines={2} style={{ fontSize: 12, marginTop: 5 }}>
-              {part.exercises.map((e) => e.name).join(' · ')}
-            </Txt>
-          ) : null}
-        </View>
-      ))}
-      <Txt variant="label" color={c.textFaint} style={{ fontSize: 9 }}>
-        A SET COUNTS ½ FOR A PART THAT ONLY HELPS
-      </Txt>
     </View>
   );
 }
@@ -609,16 +580,11 @@ function SelectedMusclePanel({
     return `${diff}D AGO`;
   }, [stat.lastAt, today]);
 
-  const roleBreakdown =
-    stat.primarySets > 0 && stat.secondarySets > 0
-      ? `${stat.primarySets} PRIMARY · ${stat.secondarySets} SECONDARY`
-      : stat.primarySets > 0
-        ? `${stat.primarySets} PRIMARY WORKING ${stat.primarySets === 1 ? 'SET' : 'SETS'}`
-        : stat.secondarySets > 0
-          ? `${stat.secondarySets} SECONDARY ${stat.secondarySets === 1 ? 'SET' : 'SETS'} (0.5×)`
-          : period === 'week'
-            ? 'NOT TRAINED THIS WEEK'
-            : 'NOT TRAINED THIS MONTH';
+  const sessionsLabel = stat.sessions
+    ? `${stat.sessions} ${stat.sessions === 1 ? 'SESSION' : 'SESSIONS'}`
+    : period === 'week'
+      ? 'NOT TRAINED THIS WEEK'
+      : 'NOT TRAINED THIS MONTH';
 
   return (
     <Animated.View entering={FadeIn.duration(180)}>
@@ -654,8 +620,11 @@ function SelectedMusclePanel({
         </Txt>
 
         {/* how much each part got (e.g. Upper / Mid / Lower Chest): first, so it shows without scrolling */}
-        {stat.subMuscles.length > 0 ? <PartBreakdown parts={stat.subMuscles} /> : null}
-        {stat.subMuscles.length > 0 ? <Divider style={{ marginTop: 12 }} /> : null}
+        {stat.subMuscles.length > 0 ? (
+          <View style={{ marginTop: 14 }}>
+            <PartTiles parts={stat.subMuscles} />
+          </View>
+        ) : null}
 
         <View style={{ flexDirection: 'row', marginTop: 16 }}>
           <Stat
@@ -672,8 +641,7 @@ function SelectedMusclePanel({
         </View>
 
         <Txt variant="label" color={c.textDim} style={{ fontSize: 9.5, marginTop: 10 }}>
-          {roleBreakdown}
-          {stat.sessions > 0 ? ` · ${stat.sessions} ${stat.sessions === 1 ? 'SESSION' : 'SESSIONS'}` : ''}
+          {sessionsLabel}
         </Txt>
 
         {/* Exercises contributing to this muscle group during the period */}
@@ -702,17 +670,12 @@ function SelectedMusclePanel({
                   <Txt variant="body" style={{ fontSize: 14 }} numberOfLines={1}>
                     {ex.name}
                   </Txt>
+                  {stat.subMuscles.length > 0 ? (
+                    <Txt variant="label" color={c.textFaint} style={{ fontSize: 9 }}>
+                      {MUSCLES[ex.part].en.toUpperCase()}
+                    </Txt>
+                  ) : null}
                 </View>
-                <Text
-                  style={{
-                    fontFamily: fonts.mono,
-                    fontSize: 9.5,
-                    letterSpacing: 1,
-                    color: ex.role === 'primary' ? accent : c.textFaint,
-                  }}
-                >
-                  {ex.role === 'primary' ? 'PRI' : 'SEC'}
-                </Text>
                 <Text
                   style={{
                     fontFamily: fonts.monoBold,

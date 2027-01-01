@@ -1,4 +1,4 @@
-import { GROUPS, type GroupId, type MuscleId } from '@/data/muscles';
+import { GROUPS, type GroupId } from '@/data/muscles';
 import { addDays, dateKey, diffDays, startOfWeek, todayKey } from '@/lib/date';
 import { getExercise } from '@/lib/exercise';
 import { addExerciseToMuscles, emptyMuscleStats, isWorking, weeklySeries } from '@/lib/stats';
@@ -254,20 +254,14 @@ export const DEFAULT_MUSCLES: GroupId[] = ['chest', 'back', 'biceps', 'triceps',
 
 export const groupInfo = (id: string) => GROUPS.find((g) => g.id === id);
 
-/**
- * Working sets per day for one muscle group. An exercise counts once per set for every group it
- * mainly trains (a muscle with at least a 25 % share).
- */
+/** Working sets per day for one muscle group: the sets of that group's own exercises. */
 export function groupDaily(list: Workout[], group: GroupId): Record<string, number> {
-  const muscles = new Set(groupInfo(group)?.muscles ?? []);
   const out: Record<string, number> = {};
   for (const w of list) {
     const day = dateKey(new Date(w.started_at));
     for (const we of w.exercises) {
       const n = we.sets.filter(isWorking).length;
-      if (!n) continue;
-      const m = getExercise(we.exercise_id).m;
-      if (Object.entries(m).some(([id, pct]) => muscles.has(id as MuscleId) && (pct ?? 0) >= 25)) out[day] = (out[day] ?? 0) + n;
+      if (n && getExercise(we.exercise_id).group === group) out[day] = (out[day] ?? 0) + n;
     }
   }
   return out;

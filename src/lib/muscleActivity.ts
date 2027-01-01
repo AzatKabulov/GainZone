@@ -1,4 +1,4 @@
-import { MUSCLES, setCredit, type GroupId, type MuscleId } from '@/data/muscles';
+import { MUSCLES, setMuscle, type GroupId, type MuscleId } from '@/data/muscles';
 import { weekRangeLabel } from '@/lib/dashboard';
 import { addDays, dateKey, monthLong, parseKey, startOfWeek, todayKey } from '@/lib/date';
 import { exName, getExercise } from '@/lib/exercise';
@@ -200,12 +200,10 @@ export const ACTIVITY_GROUP_BY_ID: Record<ActivityGroupId, ActivityGroupDef> = O
 export interface ActivityExerciseContribution {
   exerciseId: string;
   name: string;
+  /** The part of the group its sets count for. */
+  part: MuscleId;
   /** Completed working sets of this exercise in the period. */
   workingSets: number;
-  /** Effective sets credited to this muscle group (1x primary, 0.5x secondary). */
-  effectiveSets: number;
-  role: 'primary' | 'secondary';
-  share: number;
   volume: number;
 }
 
@@ -213,23 +211,15 @@ export interface ActivitySubMuscleStat {
   id: MuscleId;
   name: string;
   sets: number;
-  primarySets: number;
-  secondarySets: number;
-  /** What trained this part, most sets first. */
-  exercises: { exerciseId: string; name: string; sets: number }[];
 }
 
 export interface ActivityGroupStat {
   id: ActivityGroupId;
   def: ActivityGroupDef;
-  /** Effective completed working sets (primary = 1.0, secondary = 0.5, no intra-group double-counting). */
+  /** Completed working sets of the exercises that belong to this group. */
   sets: number;
-  /** Completed working sets where this group is a primary mover (>= 25% share). */
-  primarySets: number;
-  /** Completed working sets where this group is a secondary mover (10–24% share). */
-  secondarySets: number;
   reps: number;
-  /** Attributed volume (kg) weighted by muscle share so sum across groups never exceeds workout volume. */
+  /** Volume (kg) of those sets, so all groups together never exceed the workout volume. */
   volume: number;
   /** Distinct workout sessions hitting this group during the selected period. */
   sessions: number;
@@ -267,15 +257,9 @@ export const LEVEL_LABEL: Record<ActivityLevel, string> = {
   peak: 'PEAK VOLUME',
 };
 
-/** Round to clean half-set increments (avoid 3.0000000004). */
-function roundHalf(n: number): number {
-  return Math.round(n * 10) / 10;
-}
-
-/** Format working set counts cleanly: 12 → "12", 7.5 → "7.5", 0 → "0". */
+/** Working set counts: 12 → "12". */
 export function fmtSets(n: number): string {
-  const r = roundHalf(n);
-  return Number.isInteger(r) ? String(r) : r.toFixed(1);
+  return String(Math.round(n));
 }
 
 /** Period range bounds [startKey, endKey] inclusive, matching GainZone's local YYYY-MM-DD conventions. */
@@ -311,19 +295,6 @@ export function periodBounds(period: ActivityPeriod, today = todayKey()): {
   };
 }
 
-/** Fallback group share when a custom exercise has no per-muscle percentages set. */
-const FALLBACK_GROUP_TO_ACTIVITY: Partial<Record<GroupId, ActivityGroupId>> = {
-  chest: 'chest',
-  back: 'back',
-  shoulders: 'shoulders',
-  traps: 'traps',
-  biceps: 'biceps',
-  triceps: 'triceps',
-  forearms: 'forearms',
-  abs: 'abs',
-  legs: 'quads',
-};
-
 function classifyLevel(sets: number, period: ActivityPeriod): ActivityLevel {
   if (sets <= 0.01) return 'none';
   const weeklyEq = period === 'week' ? sets : sets / 4;
@@ -333,14 +304,15 @@ function classifyLevel(sets: number, period: ActivityPeriod): ActivityLevel {
   return 'peak';
 }
 
+/** The model's group each muscle belongs to. */
+const GROUP_OF_MUSCLE = Object.fromEntries(ACTIVITY_GROUPS.flatMap((g) => g.muscles.map((m) => [m, g.id]))) as Record<MuscleId, ActivityGroupId>;
+
 /**
  * Compute per-muscle-group and overall training activity from actual completed working sets
  * (warm-up sets and unticked sets are strictly excluded).
  *
- * - Overall workout volume and totalSets count every completed working set exactly once.
- * - Per-group attribution aggregates sub-muscle percentages before applying GainZone's
- *   setCredit() rule (>= 25% = 1.0 primary, 10–24% = 0.5 secondary) so multi-head groups
- *   such as Chest, Back, Shoulders, and Abs are never double-counted.
+ * A set counts once, for the muscle setMuscle() names: the sets of all groups add up to the sets
+ * you did (cardio counts for no muscle).
  */
 export function computeMuscleActivity(
   list: Workout[],
@@ -351,8 +323,6 @@ export function computeMuscleActivity(
 
   interface GroupAcc {
     sets: number;
-    primarySets: number;
-    secondarySets: number;
     reps: number;
     volume: number;
     sessionIds: Set<string>;
@@ -364,20 +334,8 @@ export function computeMuscleActivity(
   const accByGroup = new Map<ActivityGroupId, GroupAcc>();
   for (const def of ACTIVITY_GROUPS) {
     const subMap = new Map<MuscleId, ActivitySubMuscleStat>();
-    for (const mid of def.muscles) {
-      subMap.set(mid, { id: mid, name: MUSCLES[mid].en, sets: 0, primarySets: 0, secondarySets: 0, exercises: [] });
-    }
-    accByGroup.set(def.id, {
-      sets: 0,
-      primarySets: 0,
-      secondarySets: 0,
-      reps: 0,
-      volume: 0,
-      sessionIds: new Set(),
-      lastAt: null,
-      exMap: new Map(),
-      subMap,
-    });
+    for (const mid of def.muscles) subMap.set(mid, { id: mid, name: MUSCLES[mid].en, sets: 0 });
+    accByGroup.set(def.id, { sets: 0, reps: 0, volume: 0, sessionIds: new Set(), lastAt: null, exMap: new Map(), subMap });
   }
 
   let workouts = 0;
@@ -398,7 +356,6 @@ export function computeMuscleActivity(
 
       workoutHasWorking = true;
       const ex = getExercise(we.exercise_id);
-      const exLabel = exName(ex);
       const workingCount = working.length;
 
       let weReps = 0;
@@ -408,73 +365,27 @@ export function computeMuscleActivity(
         weVol += setVolume(s, ex.type);
       }
 
-      // Count each completed working set once for overall totals (zero double-counting).
       totalSets += workingCount;
       totalReps += weReps;
       totalVolume += weVol;
 
-      const hasMuscleShares = Object.values(ex.m).some((v) => (v ?? 0) > 0);
+      const mid = setMuscle(ex);
+      if (!mid) continue;
 
-      for (const def of ACTIVITY_GROUPS) {
-        let groupShare = 0;
-        if (hasMuscleShares) {
-          for (const mid of def.muscles) {
-            groupShare += ex.m[mid] ?? 0;
-          }
-        } else if (FALLBACK_GROUP_TO_ACTIVITY[ex.group] === def.id) {
-          groupShare = 100;
-        }
+      const acc = accByGroup.get(GROUP_OF_MUSCLE[mid])!;
+      acc.sets += workingCount;
+      acc.reps += weReps;
+      acc.volume += weVol;
+      acc.sessionIds.add(w.id);
+      if (!acc.lastAt || w.started_at > acc.lastAt) acc.lastAt = w.started_at;
+      acc.subMap.get(mid)!.sets += workingCount;
 
-        const credit = setCredit(groupShare);
-        if (!credit) continue;
-
-        const acc = accByGroup.get(def.id)!;
-        const effective = workingCount * credit;
-        const role: 'primary' | 'secondary' = credit === 1 ? 'primary' : 'secondary';
-        const attributedVol = weVol * (Math.min(100, groupShare) / 100);
-
-        acc.sets += effective;
-        if (role === 'primary') acc.primarySets += workingCount;
-        else acc.secondarySets += workingCount;
-        acc.reps += weReps * credit;
-        acc.volume += attributedVol;
-        acc.sessionIds.add(w.id);
-        if (!acc.lastAt || w.started_at > acc.lastAt) acc.lastAt = w.started_at;
-
-        const prevEx = acc.exMap.get(we.exercise_id);
-        if (prevEx) {
-          prevEx.workingSets += workingCount;
-          prevEx.effectiveSets = roundHalf(prevEx.effectiveSets + effective);
-          prevEx.volume += Math.round(attributedVol);
-          if (role === 'primary') prevEx.role = 'primary';
-        } else {
-          acc.exMap.set(we.exercise_id, {
-            exerciseId: we.exercise_id,
-            name: exLabel,
-            workingSets: workingCount,
-            effectiveSets: roundHalf(effective),
-            role,
-            share: Math.min(100, groupShare),
-            volume: Math.round(attributedVol),
-          });
-        }
-
-        // Sub-muscle breakdown (for multi-head groups like Chest, Back, Shoulders, Abs).
-        if (hasMuscleShares && def.muscles.length > 1) {
-          for (const mid of def.muscles) {
-            const subPct = ex.m[mid] ?? 0;
-            const subCredit = setCredit(subPct);
-            if (!subCredit) continue;
-            const sub = acc.subMap.get(mid)!;
-            sub.sets = roundHalf(sub.sets + workingCount * subCredit);
-            if (subCredit === 1) sub.primarySets += workingCount;
-            else sub.secondarySets += workingCount;
-
-            const part = sub.exercises.find((e) => e.exerciseId === we.exercise_id);
-            if (part) part.sets = roundHalf(part.sets + workingCount * subCredit);
-            else sub.exercises.push({ exerciseId: we.exercise_id, name: exLabel, sets: workingCount * subCredit });
-          }
-        }
+      const prevEx = acc.exMap.get(we.exercise_id);
+      if (prevEx) {
+        prevEx.workingSets += workingCount;
+        prevEx.volume += Math.round(weVol);
+      } else {
+        acc.exMap.set(we.exercise_id, { exerciseId: we.exercise_id, name: exName(ex), part: mid, workingSets: workingCount, volume: Math.round(weVol) });
       }
     }
 
@@ -497,7 +408,7 @@ export function computeMuscleActivity(
 
   for (const def of ACTIVITY_GROUPS) {
     const acc = accByGroup.get(def.id)!;
-    const sets = roundHalf(acc.sets);
+    const sets = acc.sets;
     if (sets > 0) activeGroups++;
 
     const intensity =
@@ -505,20 +416,15 @@ export function computeMuscleActivity(
         ? 0
         : Math.min(1, 0.08 + 0.92 * Math.pow(Math.min(1, sets / normPeak), 0.92));
 
-    const exercises = [...acc.exMap.values()].sort(
-      (a, b) => b.effectiveSets - a.effectiveSets || b.workingSets - a.workingSets,
-    );
+    const exercises = [...acc.exMap.values()].sort((a, b) => b.workingSets - a.workingSets);
 
     // kept in anatomical order (upper → mid → lower) so the parts don't jump around
     const subMuscles = def.muscles.length > 1 ? [...acc.subMap.values()] : [];
-    for (const sm of subMuscles) sm.exercises.sort((a, b) => b.sets - a.sets);
 
     const stat: ActivityGroupStat = {
       id: def.id,
       def,
       sets,
-      primarySets: acc.primarySets,
-      secondarySets: acc.secondarySets,
       reps: Math.round(acc.reps),
       volume: Math.round(acc.volume),
       sessions: acc.sessionIds.size,
@@ -542,7 +448,7 @@ export function computeMuscleActivity(
     totalVolume: Math.round(totalVolume),
     activeGroups,
     totalGroups: ACTIVITY_GROUPS.length,
-    maxGroupSets: roundHalf(maxGroupSets),
+    maxGroupSets,
     byGroup,
     groups,
   };
