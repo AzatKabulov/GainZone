@@ -37,8 +37,11 @@ export function NumberField({
   const input = useRef<TextInputInstance>(null);
   const [text, setText] = useState(show(value));
   const [focused, setFocused] = useState(false);
-  /** the old number is selected: the next key replaces it */
+  /** the old number still shows, tinted: the next key replaces it */
   const [fresh, setFresh] = useState(false);
+  // While fresh the input itself is empty and the old number stands in as its placeholder. A real
+  // text selection would do the same, but iOS draws it with two drag handles over the box.
+  const old = fresh ? text : '';
 
   // follow changes from outside (prefill, copy previous…), but never while typing
   const editing = useRef(false);
@@ -54,8 +57,7 @@ export function NumberField({
 
   const press = () => {
     if (!focused) return input.current?.focus();
-    // a second tap selects the number again; without a cursor there is no position to pick inside it
-    input.current?.setSelection(0, text.length);
+    // a second tap puts the number up for replacing again; there is no cursor to move inside it
     setFresh(true);
   };
 
@@ -67,7 +69,14 @@ export function NumberField({
       <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', pointerEvents: 'none' }}>
         <TextInput
           ref={input}
-          value={text}
+          value={fresh ? '' : text}
+          onKeyPress={(e) => {
+            // deleting the old number: the input is empty, so no change event follows
+            if (!fresh || e.nativeEvent.key !== 'Backspace') return;
+            setText('');
+            setFresh(false);
+            onChange(null);
+          }}
           onChangeText={(t) => {
             const clean = t.replace(',', '.').replace(/[^0-9.]/g, '');
             setText(clean);
@@ -86,19 +95,16 @@ export function NumberField({
             setFresh(false);
             setText(show(value));
           }}
-          selectTextOnFocus
           caretHidden
-          selectionColor="transparent"
           keyboardType={decimal ? 'decimal-pad' : 'number-pad'}
           keyboardAppearance={isDark ? 'dark' : 'light'}
           inputAccessoryViewID={accessoryID}
-          placeholder={placeholder}
-          placeholderTextColor={c.textFaint}
+          placeholder={old || placeholder}
+          placeholderTextColor={old ? accent : c.textFaint}
           accessibilityLabel={unit}
           style={[
             { flex: unit ? 1.15 : 1, width: 0, minWidth: 0, height: '100%', padding: 0, textAlign: unit ? 'right' : 'center', fontFamily: fonts.semibold, fontSize: 18, color: c.text },
             textStyle,
-            focused && fresh && { color: accent },
           ]}
         />
         {unit ? <Text style={{ flex: 1, paddingLeft: 5, paddingTop: 2, fontFamily: fonts.body, fontSize: 13, color: c.textDim }}>{unit}</Text> : null}
