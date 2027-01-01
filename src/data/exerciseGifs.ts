@@ -1,6 +1,8 @@
 // Animated demos from hasaneyldrm/exercises-dataset (media © Gym visual — https://gymvisual.com/, 180×180).
 // The ones in PHOTO_DEMOS are start / end photos from yuhonas/free-exercise-db (public domain) instead:
 // the dataset's animation showed a different movement for those exercises.
+// machine_shoulder_press is one still frame (Gym visual "Lever Seated Shoulder Press", not in the dataset),
+// cut from the user's screenshot of Hevy.
 // Exercises without an entry (rowing, stair climber, glute kickback, dead hang, wall sit, machine and
 // Smith hip thrust, and most of those added in build 36) show no demo.
 export const EXERCISE_GIFS: Record<string, number> = {
@@ -145,7 +147,7 @@ export const EXERCISE_GIFS: Record<string, number> = {
   'machine_lateral_raise': require('../../assets/exgif/machine_lateral_raise.gif'), // lever lateral raise
   'machine_preacher_curl': require('../../assets/exgif/machine_preacher_curl.gif'), // dumbbell preacher curl
   'machine_row': require('../../assets/exgif/machine_row.gif'), // lever seated row
-  'machine_shoulder_press': require('../../assets/exgif/machine_shoulder_press.gif'), // photos, free-exercise-db
+  'machine_shoulder_press': require('../../assets/exgif/machine_shoulder_press.gif'), // lever seated shoulder press (still)
   'machine_shrug': require('../../assets/exgif/machine_shrug.gif'), // lever shrug
   'machine_triceps_ext': require('../../assets/exgif/machine_triceps_ext.gif'), // lever triceps extension
   'mid_cable_fly': require('../../assets/exgif/mid_cable_fly.gif'), // cable middle fly
@@ -245,4 +247,4 @@ export const EXERCISE_GIFS: Record<string, number> = {
   'zottman_curl': require('../../assets/exgif/zottman_curl.gif'), // dumbbell zottman curl
 };
 
-export const PHOTO_DEMOS = new Set(['bayesian_curl', 'cable_rear_delt_fly', 'machine_fly', 'machine_shoulder_press', 'pec_deck']);
+export const PHOTO_DEMOS = new Set(['bayesian_curl', 'cable_rear_delt_fly', 'machine_fly', 'pec_deck']);
