@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { memo, useEffect, useMemo, useRef } from 'react';
-import { Platform, Text, View } from 'react-native';
+import { Keyboard, Platform, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 
 import type { ExerciseDef } from '@/data/exerciseTypes';
@@ -357,7 +357,14 @@ const SetRow = memo(function SetRow({ weId, s, label, prev, ex, split, showPrev 
       ) : (
         <NumField value={s[field2] as number | null} auto={!!s.auto} done={s.done} decimal={ex.type === 'cardio'} width={showPrev ? W.reps : undefined} onChange={(v) => updateSet(weId, s.id, { [field2]: v })} />
       )}
-      <SetCheck done={s.done} onPress={() => toggleSet(weId, s.id)} />
+      <SetCheck
+        done={s.done}
+        onPress={() => {
+          // the set is typed in: put the keyboard away (the workout's list keeps it open on a button tap)
+          Keyboard.dismiss();
+          toggleSet(weId, s.id);
+        }}
+      />
     </View>
   );
 });
