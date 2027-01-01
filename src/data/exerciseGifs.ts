@@ -1,6 +1,8 @@
 // Animated demos from hasaneyldrm/exercises-dataset (media © Gym visual — https://gymvisual.com/, 180×180).
+// The ones in PHOTO_DEMOS are start / end photos from yuhonas/free-exercise-db (public domain) instead:
+// the dataset's animation showed a different movement for those exercises.
 // Exercises without an entry (rowing, stair climber, glute kickback, dead hang, wall sit, machine and
-// Smith hip thrust) show no demo.
+// Smith hip thrust, and most of those added in build 36) show no demo.
 export const EXERCISE_GIFS: Record<string, number> = {
   'ab_wheel': require('../../assets/exgif/ab_wheel.gif'), // wheel rollerout
   'alt_db_curl': require('../../assets/exgif/alt_db_curl.gif'), // dumbbell alternate biceps curl
@@ -11,7 +13,7 @@ export const EXERCISE_GIFS: Record<string, number> = {
   'bar_pushdown': require('../../assets/exgif/bar_pushdown.gif'), // cable pushdown
   'barbell_row': require('../../assets/exgif/barbell_row.gif'), // barbell bent over row
   'battle_ropes': require('../../assets/exgif/battle_ropes.gif'), // battling ropes
-  'bayesian_curl': require('../../assets/exgif/bayesian_curl.gif'), // cable curl
+  'bayesian_curl': require('../../assets/exgif/bayesian_curl.gif'), // photos, free-exercise-db
   'bb_curl': require('../../assets/exgif/bb_curl.gif'), // barbell curl
   'bb_front_raise': require('../../assets/exgif/bb_front_raise.gif'), // barbell front raise
   'bb_lunges': require('../../assets/exgif/bb_lunges.gif'), // barbell lunge
@@ -38,7 +40,7 @@ export const EXERCISE_GIFS: Record<string, number> = {
   'cable_lying_ext': require('../../assets/exgif/cable_lying_ext.gif'), // cable lying triceps extension v. 2
   'cable_preacher_curl': require('../../assets/exgif/cable_preacher_curl.gif'), // cable preacher curl
   'cable_pull_through': require('../../assets/exgif/cable_pull_through.gif'), // cable pull through (with rope)
-  'cable_rear_delt_fly': require('../../assets/exgif/cable_rear_delt_fly.gif'), // cable supine reverse fly
+  'cable_rear_delt_fly': require('../../assets/exgif/cable_rear_delt_fly.gif'), // photos, free-exercise-db
   'cable_shrug': require('../../assets/exgif/cable_shrug.gif'), // cable shrug
   'cable_upright_row': require('../../assets/exgif/cable_upright_row.gif'), // cable upright row
   'captain_chair': require('../../assets/exgif/captain_chair.gif'), // captains chair straight leg raise
@@ -139,11 +141,11 @@ export const EXERCISE_GIFS: Record<string, number> = {
   'machine_crunch': require('../../assets/exgif/machine_crunch.gif'), // lever seated crunch
   'machine_curl': require('../../assets/exgif/machine_curl.gif'), // lever bicep curl
   'machine_dip': require('../../assets/exgif/machine_dip.gif'), // lever seated dip
-  'machine_fly': require('../../assets/exgif/machine_fly.gif'), // cable middle fly
+  'machine_fly': require('../../assets/exgif/machine_fly.gif'), // photos, free-exercise-db
   'machine_lateral_raise': require('../../assets/exgif/machine_lateral_raise.gif'), // lever lateral raise
   'machine_preacher_curl': require('../../assets/exgif/machine_preacher_curl.gif'), // dumbbell preacher curl
   'machine_row': require('../../assets/exgif/machine_row.gif'), // lever seated row
-  'machine_shoulder_press': require('../../assets/exgif/machine_shoulder_press.gif'), // lever shoulder press
+  'machine_shoulder_press': require('../../assets/exgif/machine_shoulder_press.gif'), // photos, free-exercise-db
   'machine_shrug': require('../../assets/exgif/machine_shrug.gif'), // lever shrug
   'machine_triceps_ext': require('../../assets/exgif/machine_triceps_ext.gif'), // lever triceps extension
   'mid_cable_fly': require('../../assets/exgif/mid_cable_fly.gif'), // cable middle fly
@@ -155,7 +157,7 @@ export const EXERCISE_GIFS: Record<string, number> = {
   'overhead_cable_curl': require('../../assets/exgif/overhead_cable_curl.gif'), // cable overhead curl
   'overhead_rope_ext': require('../../assets/exgif/overhead_rope_ext.gif'), // cable overhead triceps extension (rope attachment)
   'pallof_press': require('../../assets/exgif/pallof_press.gif'), // band horizontal pallof press
-  'pec_deck': require('../../assets/exgif/pec_deck.gif'), // cable standing fly
+  'pec_deck': require('../../assets/exgif/pec_deck.gif'), // photos, free-exercise-db
   'pendlay_row': require('../../assets/exgif/pendlay_row.gif'), // barbell pendlay row
   'plank': require('../../assets/exgif/plank.gif'), // weighted front plank
   'plate_front_raise': require('../../assets/exgif/plate_front_raise.gif'), // weighted front raise
@@ -242,3 +244,5 @@ export const EXERCISE_GIFS: Record<string, number> = {
   'wrist_roller': require('../../assets/exgif/wrist_roller.gif'), // wrist rollerer
   'zottman_curl': require('../../assets/exgif/zottman_curl.gif'), // dumbbell zottman curl
 };
+
+export const PHOTO_DEMOS = new Set(['bayesian_curl', 'cable_rear_delt_fly', 'machine_fly', 'machine_shoulder_press', 'pec_deck']);

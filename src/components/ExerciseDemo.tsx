@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { View } from 'react-native';
 
 import { Txt } from '@/components/ui';
-import { EXERCISE_GIFS } from '@/data/exerciseGifs';
+import { EXERCISE_GIFS, PHOTO_DEMOS } from '@/data/exerciseGifs';
 import { useTheme } from '@/theme';
 
 /** Animated demo of the movement (GIF). Renders nothing when an exercise has none. */
@@ -16,7 +16,7 @@ export function ExerciseDemo({ id }: { id: string }) {
         <Image source={gif} style={{ flex: 1 }} contentFit="contain" autoplay />
       </View>
       <Txt variant="label" style={{ fontSize: 8.5, textAlign: 'center', marginTop: 8, color: c.textFaint }}>
-        © GYM VISUAL · GYMVISUAL.COM
+        {PHOTO_DEMOS.has(id) ? 'FREE EXERCISE DB · PUBLIC DOMAIN' : '© GYM VISUAL · GYMVISUAL.COM'}
       </Txt>
     </View>
   );
