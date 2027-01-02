@@ -108,15 +108,17 @@ def pack(name):
 
 def write(names):
     """Pack these exercises and put them into the app's table; the others stay in it as they are."""
-    table = APP / 'src' / 'data' / 'stretchArt.ts'
-    rows = dict(re.findall(r'^  (\w+): (\{.*\}),$', table.read_text(), re.M)) if table.exists() else {}
+    new = {}
     for n in names:
         numbers = ', '.join(f'{k}: {[int(i) for i in v] if isinstance(v, list) else int(v)}' for k, v in pack(n).items())
         files = ', '.join(
             f"{k}: require('../../assets/stretch/{n}{suffix}.webp')"
             for k, suffix in (('base', ''), ('tint', '-tint'), ('still', '-still'), ('stillTint', '-still-tint'))
         )
-        rows[n] = f'{{ {numbers}, {files} }}'
+        new[n] = f'{{ {numbers}, {files} }}'
+    table = APP / 'src' / 'data' / 'stretchArt.ts'  # read only now: a run beside this one may have written its own rows
+    rows = dict(re.findall(r'^  (\w+): (\{.*\}),$', table.read_text(), re.M)) if table.exists() else {}
+    rows.update(new)
     table.write_text(HEAD + ''.join(f'  {n}: {rows[n]},\n' for n in MOVES if n in rows) + '};\n')
 
 
