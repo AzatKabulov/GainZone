@@ -20,7 +20,10 @@ const NOTIF_ID = 'rest-over';
 let ringsAt: number | null = null;
 let queue: Promise<void> = Promise.resolve();
 let handlerReady = false;
-let player: AudioPlayer | null = null;
+/** `done`: two rising notes, a rest or a hold is over. `go`: one short note, a hold begins. */
+const SOUNDS = { done: require('../../assets/sounds/rest-done.wav'), go: require('../../assets/sounds/go.wav') };
+type Sound = keyof typeof SOUNDS;
+const players: Partial<Record<Sound, AudioPlayer>> = {};
 let audioReady = false;
 
 function setupHandler() {
@@ -109,10 +112,13 @@ async function prepareAudio() {
   try {
     // ring even with the iPhone on silent, and only dip (not stop) your music
     await setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'duckOthers' });
-    player = createAudioPlayer(require('../../assets/sounds/rest-done.wav'));
-    player.volume = 1;
+    for (const name of Object.keys(SOUNDS) as Sound[]) {
+      const player = createAudioPlayer(SOUNDS[name]);
+      player.volume = 1;
+      players[name] = player;
+    }
   } catch {
-    player = null;
+    // no sound then: the phone still vibrates
   }
 }
 
@@ -120,9 +126,10 @@ export function warmUpAudio() {
   void prepareAudio();
 }
 
-export async function playBeep() {
+export async function playBeep(sound: Sound = 'done') {
   await prepareAudio();
   try {
+    const player = players[sound];
     if (player) {
       await player.seekTo(0).catch(() => {});
       player.play();

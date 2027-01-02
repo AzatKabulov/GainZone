@@ -119,6 +119,7 @@ export default function RootLayout() {
             {/* no swipe to close: the slider is dragged sideways and down as well */}
             <Stack.Screen name="photos/compare" options={{ ...sheet, gestureEnabled: false }} />
             <Stack.Screen name="stretch/index" options={sheet} />
+            <Stack.Screen name="stretch/[id]" options={sheet} />
             <Stack.Screen name="stretch/play" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
             <Stack.Screen name="habit/[kind]" options={sheet} />
             <Stack.Screen name="muscles" options={sheet} />

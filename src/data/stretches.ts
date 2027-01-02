@@ -1,112 +1,194 @@
 import type { MuscleId } from './muscles';
 
-export type Pt = [number, number];
+/** So many slow repetitions, or so many holds of so many seconds. */
+export type Dose =
+  | {
+      reps: number;
+      /** seconds one repetition takes, there and back */
+      tempo: number;
+    }
+  | {
+      sets: number;
+      hold: number;
+      /** seconds between two holds */
+      rest: number;
+    };
 
-/**
- * A figure in a 200 × 200 box, floor at y = 182. Limbs are lines through joints; the first of a pair is
- * the one nearer to you. `feel` is where the stretch is felt and is drawn in the accent colour.
- */
-export interface Figure {
-  head: Pt;
-  /** neck → hips; a point in between bends the back */
-  body: Pt[];
-  arms: Pt[][];
-  legs: Pt[][];
-  feel: Pt[][];
-  /** seen from the front: left and right are equally near */
-  front?: boolean;
-  prop?: 'wall-left' | 'wall-right' | 'door' | 'mat';
-}
+/** A line in both languages; the Russian one shows when exercise names are Russian. */
+export type Line = [en: string, ru: string];
 
 export interface Stretch {
   id: string;
   en: string;
-  /** Russian name and cue, shown when exercise names are Russian */
+  /** Russian name */
   name: string;
-  cue: string;
-  cueRu: string;
-  /** done once on the left and once on the right */
-  sides?: boolean;
-  /** what it stretches, the main one first */
+  dose: Dose;
+  /** done on the left, then on the right: what there are two of, and what is left or right about it ("left knee down") */
+  sides?: { each: 'side' | 'leg'; now: string };
+  /** seconds to get into position and to change sides, where the usual time is too short */
+  ready?: number;
+  swap?: number;
+  /** what it is for */
+  why: Line;
+  /** how to set up, what to do, what to mind */
+  how: [Line, Line, Line];
+  /** where you feel it */
+  area: Line;
+  /** what it stretches, the main one first; none for those that build strength, so they are not suggested after a workout */
   muscles: MuscleId[];
-  fig: Figure;
 }
 
-const S = (id: string, en: string, name: string, muscles: MuscleId[], sides: boolean, cue: string, cueRu: string, fig: Figure): Stretch => ({ id, en, name, muscles, sides, cue, cueRu, fig });
-
 export const STRETCHES: Stretch[] = [
-  S('neck_side', 'Neck Side Stretch', 'Наклон головы вбок', ['traps'], true,
-    'Ear towards the shoulder. The hand only rests on the head, it does not pull.', 'Ухо к плечу. Рука просто лежит на голове, не тянет.',
-    { front: true, head: [115, 42], body: [[100, 66], [100, 114]], arms: [[[113, 68], [144, 58], [124, 30]], [[87, 68], [78, 94], [76, 118]]], legs: [[[91, 118], [89, 150], [87, 179]], [[109, 118], [111, 150], [113, 179]]], feel: [[[90, 63], [103, 52]]] }),
-  S('cross_body', 'Cross-Body Shoulder Stretch', 'Рука через грудь', ['delts_rear', 'delts_side'], true,
-    'Pull the arm across your chest, shoulder down and away from the ear.', 'Притяните руку к груди, плечо опущено, не к уху.',
-    { front: true, head: [100, 40], body: [[100, 66], [100, 114]], arms: [[[114, 69], [88, 76], [58, 74]], [[87, 69], [70, 92], [84, 72]]], legs: [[[91, 118], [89, 150], [87, 179]], [[109, 118], [111, 150], [113, 179]]], feel: [[[116, 68], [96, 74]]] }),
-  S('overhead_triceps', 'Overhead Triceps Stretch', 'Трицепс за головой', ['triceps', 'lats'], true,
-    'Hand between the shoulder blades, elbow gently back with the other hand.', 'Ладонь между лопаток, другой рукой мягко отведите локоть назад.',
-    { front: true, head: [100, 44], body: [[100, 68], [100, 114]], arms: [[[113, 68], [122, 30], [106, 58]], [[87, 68], [76, 34], [114, 24]]], legs: [[[91, 118], [89, 150], [87, 179]], [[109, 118], [111, 150], [113, 179]]], feel: [[[115, 62], [122, 34]]] }),
-  S('doorway_chest', 'Doorway Chest Stretch', 'Грудь в дверном проёме', ['chest_mid', 'chest_upper', 'delts_front'], false,
-    'Forearms on the frame, elbows at shoulder height, then a small step forward.', 'Предплечья на косяках, локти на высоте плеч, маленький шаг вперёд.',
-    { front: true, head: [100, 40], body: [[100, 66], [100, 114]], arms: [[[114, 68], [146, 72], [148, 40]], [[86, 68], [54, 72], [52, 40]]], legs: [[[91, 118], [89, 150], [87, 179]], [[109, 118], [111, 150], [113, 179]]], feel: [[[86, 75], [114, 75]]], prop: 'door' }),
-  S('biceps_wall', 'Wall Biceps Stretch', 'Бицепс у стены', ['biceps', 'chest_mid'], true,
-    'Palm flat on the wall behind you, arm straight, turn away from it slowly.', 'Ладонь на стене позади, рука прямая, медленно отвернитесь от неё.',
-    { head: [88, 42], body: [[91, 68], [94, 114]], arms: [[[94, 72], [124, 74], [154, 70]], [[88, 72], [78, 96], [70, 116]]], legs: [[[94, 118], [88, 148], [86, 176], [74, 179]], [[96, 118], [106, 148], [112, 176], [100, 179]]], feel: [[[98, 73], [132, 73]]], prop: 'wall-right' }),
-  S('forearm', 'Forearm Stretch', 'Растяжка предплечья', ['forearms'], true,
-    'Arm straight, palm forward, pull the fingers towards you. Then fingers down.', 'Рука прямая, ладонь вперёд, тяните пальцы на себя. Потом пальцы вниз.',
-    { head: [104, 42], body: [[106, 68], [106, 114]], arms: [[[104, 72], [74, 74], [44, 74], [42, 58]], [[104, 72], [84, 96], [48, 60]]], legs: [[[105, 118], [102, 148], [102, 176], [90, 179]], [[108, 118], [112, 148], [114, 176], [102, 179]]], feel: [[[74, 75], [48, 75]]] }),
-  S('side_bend', 'Standing Side Bend', 'Наклон в сторону стоя', ['lats', 'obliques'], true,
-    'Reach up and over. Hips stay still, both feet press into the floor.', 'Тянитесь вверх и в сторону. Таз на месте, обе стопы прижаты к полу.',
-    { front: true, head: [133, 50], body: [[118, 72], [106, 90], [99, 116]], arms: [[[108, 66], [128, 28], [160, 24]], [[126, 80], [140, 104], [112, 112]]], legs: [[[92, 120], [84, 150], [78, 179]], [[107, 120], [114, 150], [120, 179]]], feel: [[[102, 70], [92, 92], [88, 114]]] }),
-  S('childs_pose', "Child's Pose", 'Поза ребёнка', ['lats', 'lower_back'], false,
-    'Sit back on your heels, walk the hands far forward and let the chest sink.', 'Сядьте на пятки, уведите руки далеко вперёд, грудь опускается вниз.',
-    { head: [66, 160], body: [[82, 152], [112, 126], [142, 146]], arms: [[[84, 156], [54, 168], [22, 176]]], legs: [[[142, 150], [100, 172], [158, 176]]], feel: [[[86, 142], [112, 122], [138, 136]]] }),
-  S('cat_cow', 'Cat–Cow', 'Кошка – корова', ['lower_back', 'upper_back'], false,
-    'Breathe out and round the back up, breathe in and let it sink. Slowly.', 'Выдох: спина вверх дугой, вдох: прогнитесь вниз. Медленно.',
-    { head: [46, 130], body: [[66, 116], [100, 82], [136, 118]], arms: [[[66, 120], [66, 148], [64, 177]]], legs: [[[136, 122], [136, 173], [174, 177]]], feel: [[[74, 101], [100, 88], [128, 102]]] }),
-  S('thread_needle', 'Thread the Needle', 'Скрутка с рукой под собой', ['upper_back', 'delts_rear'], true,
-    'On all fours, slide one arm under you until the shoulder rests on the floor.', 'Стоя на четвереньках, проведите руку под собой, плечо ложится на пол.',
-    { head: [56, 166], body: [[78, 152], [108, 122], [138, 116]], arms: [[[80, 160], [104, 176], [132, 177]], [[76, 154], [48, 162], [24, 176]]], legs: [[[138, 120], [136, 173], [174, 177]]], feel: [[[82, 144], [104, 124]]] }),
-  S('cobra', 'Cobra', 'Кобра', ['abs', 'chest_lower'], false,
-    'Hips stay on the floor, shoulders away from the ears, look straight ahead.', 'Таз на полу, плечи дальше от ушей, смотрите прямо перед собой.',
-    { head: [62, 94], body: [[72, 120], [82, 164], [124, 168]], arms: [[[76, 126], [84, 152], [74, 177]]], legs: [[[124, 170], [156, 174], [188, 177]]], feel: [[[72, 134], [82, 162], [116, 172]]] }),
-  S('supine_twist', 'Lying Twist', 'Скрутка лёжа', ['lower_back', 'obliques', 'glutes'], true,
-    'Knee across the body, both shoulders stay on the floor, look the other way.', 'Колено через тело, обе лопатки на полу, взгляд в другую сторону.',
-    { front: true, head: [100, 36], body: [[100, 60], [100, 110]], arms: [[[87, 62], [56, 60], [26, 60]], [[113, 62], [144, 60], [174, 60]]], legs: [[[106, 114], [60, 120], [66, 160]], [[102, 114], [106, 148], [110, 182]]], feel: [[[114, 84], [112, 110], [86, 118]]], prop: 'mat' }),
-  S('knee_chest', 'Knee to Chest', 'Колено к груди лёжа', ['glutes', 'lower_back'], true,
-    'Pull one knee in with both hands, the other leg stays long on the floor.', 'Притяните колено двумя руками, вторая нога прямая на полу.',
-    { head: [176, 160], body: [[152, 168], [104, 168]], arms: [[[148, 160], [146, 132], [118, 126]]], legs: [[[104, 164], [128, 124], [92, 112]], [[104, 170], [64, 173], [22, 176]]], feel: [[[118, 176], [98, 168], [110, 146]]] }),
-  S('figure_four', 'Lying Figure Four', 'Ягодицы лёжа, «четвёрка»', ['glutes'], true,
-    'Ankle on the other knee, pull the thigh towards you. Head stays down.', 'Лодыжка на другом колене, тяните бедро к себе. Голова на полу.',
-    { head: [178, 162], body: [[154, 168], [108, 168]], arms: [[[150, 160], [122, 136], [88, 138]]], legs: [[[108, 164], [116, 112], [76, 116]], [[104, 164], [78, 118], [36, 122]]], feel: [[[116, 176], [96, 166], [90, 144]]] }),
-  S('hip_flexor', 'Half-Kneeling Hip Flexor', 'Сгибатели бедра на колене', ['quads', 'abs'], true,
-    'Squeeze the glute of the back leg and move the hips forward. Back upright.', 'Сожмите ягодицу задней ноги и подайте таз вперёд. Спина прямая.',
-    { head: [98, 42], body: [[100, 68], [104, 118]], arms: [[[100, 72], [90, 98], [70, 118]]], legs: [[[108, 122], [128, 172], [172, 177]], [[102, 122], [62, 126], [64, 176], [50, 179]]], feel: [[[106, 118], [122, 154]]] }),
-  S('standing_quad', 'Standing Quad Stretch', 'Квадрицепс стоя', ['quads'], true,
-    'Heel to the glute, knees next to each other, hips forward. Hold a wall if you need it.', 'Пятка к ягодице, колени рядом, таз вперёд. Можно держаться за стену.',
-    { head: [100, 40], body: [[102, 66], [104, 114]], arms: [[[106, 70], [128, 92], [142, 122]], [[100, 70], [72, 78], [46, 68]]], legs: [[[106, 118], [112, 156], [142, 128]], [[102, 118], [98, 148], [98, 176], [84, 179]]], feel: [[[101, 122], [106, 152]]] }),
-  S('forward_fold', 'Standing Forward Fold', 'Наклон вперёд стоя', ['hamstrings', 'lower_back'], false,
-    'Knees slightly soft, fold from the hips and let the head hang.', 'Колени чуть мягкие, сгибайтесь в тазу, голова свободно висит.',
-    { head: [70, 158], body: [[82, 136], [96, 106], [122, 100]], arms: [[[84, 140], [92, 160], [90, 177]]], legs: [[[122, 104], [118, 142], [116, 176], [102, 179]]], feel: [[[126, 110], [123, 142], [121, 160]]] }),
-  S('seated_hamstring', 'Seated Hamstring Stretch', 'Задняя поверхность бедра сидя', ['hamstrings'], true,
-    'One leg long, toes up. Lean forward with a straight back.', 'Одна нога прямая, носок вверх. Наклон вперёд с прямой спиной.',
-    { head: [92, 98], body: [[108, 118], [142, 160]], arms: [[[108, 122], [84, 144], [56, 156]]], legs: [[[142, 168], [98, 172], [52, 174], [48, 158]], [[142, 168], [108, 158], [122, 177]]], feel: [[[134, 175], [96, 178]]] }),
-  S('pigeon', 'Pigeon Pose', 'Поза голубя', ['glutes'], true,
-    'Front shin across, back leg long. Sink with the hips and stay tall or fold forward.', 'Передняя голень поперёк, задняя нога прямая. Опускайте таз, корпус ровно или вперёд.',
-    { head: [94, 82], body: [[102, 108], [120, 158]], arms: [[[102, 112], [84, 140], [70, 176]]], legs: [[[120, 164], [66, 170], [102, 178]], [[122, 164], [156, 172], [190, 177]]], feel: [[[130, 158], [112, 172], [92, 170]]] }),
-  S('butterfly', 'Butterfly', 'Бабочка сидя', ['adductors'], false,
-    'Soles together, back tall, let the knees sink. Do not bounce.', 'Стопы вместе, спина прямая, колени опускаются сами. Не пружиньте.',
-    { front: true, head: [100, 60], body: [[100, 86], [100, 146]], arms: [[[113, 90], [126, 124], [106, 168]], [[87, 90], [74, 124], [94, 168]]], legs: [[[106, 152], [152, 160], [106, 176]], [[94, 152], [48, 160], [94, 176]]], feel: [[[112, 154], [142, 160]], [[88, 154], [58, 160]]] }),
-  S('side_lunge', 'Side Lunge Stretch', 'Боковой выпад', ['adductors', 'hamstrings'], true,
-    'Sit into one leg, keep the other straight with the whole foot on the floor.', 'Сядьте на одну ногу, вторая прямая, вся стопа на полу.',
-    { front: true, head: [122, 54], body: [[120, 80], [116, 126]], arms: [[[132, 84], [144, 106], [122, 110]], [[107, 84], [98, 106], [120, 110]]], legs: [[[122, 132], [158, 136], [154, 179]], [[108, 132], [68, 154], [28, 178]]], feel: [[[102, 138], [58, 162]]] }),
-  S('calf_wall', 'Wall Calf Stretch', 'Икры у стены', ['calves'], true,
-    'Back leg straight, heel pressed down, lean into the wall.', 'Задняя нога прямая, пятка прижата, корпус к стене.',
-    { head: [76, 54], body: [[86, 78], [106, 122]], arms: [[[86, 82], [60, 86], [32, 78]]], legs: [[[108, 126], [134, 150], [160, 175], [146, 179]], [[104, 126], [76, 144], [80, 176], [66, 179]]], feel: [[[137, 150], [158, 170]]], prop: 'wall-left' }),
-  S('down_dog', 'Downward Dog', 'Собака мордой вниз', ['calves', 'hamstrings', 'lats'], false,
-    'Hips high, back long. Press one heel down, then the other.', 'Таз высоко, спина длинная. Опускайте то одну пятку, то другую.',
-    { head: [76, 150], body: [[74, 126], [112, 82]], arms: [[[74, 128], [52, 150], [30, 176]]], legs: [[[114, 86], [138, 130], [160, 174], [146, 179]]], feel: [[[122, 92], [144, 132], [160, 162]]] }),
-  S('deep_squat', 'Deep Squat Hold', 'Глубокий присед с удержанием', ['adductors', 'glutes', 'lower_back'], false,
-    'Heels down, elbows push the knees out, chest up.', 'Пятки на полу, локти разводят колени, грудь вверх.',
-    { head: [84, 74], body: [[96, 100], [126, 150]], arms: [[[96, 104], [84, 130], [62, 114]]], legs: [[[126, 156], [74, 136], [92, 174], [74, 179]]], feel: [[[122, 163], [86, 148]]] }),
+  {
+    id: 'cat_cow',
+    en: 'Cat-Cow',
+    name: 'Кошка-корова',
+    dose: { reps: 8, tempo: 5 },
+    why: ['Warms up the spine.', 'Разогревает позвоночник.'],
+    how: [
+      ['On all fours: hands under the shoulders, knees under the hips.', 'На четвереньках: ладони под плечами, колени под тазом.'],
+      ['Breathe in: belly down, look up. Breathe out: round the back, head down.', 'Вдох: живот вниз, взгляд вверх. Выдох: спина дугой, голова вниз.'],
+      ['Slow and easy, no force at either end.', 'Медленно и мягко, без усилия в крайних точках.'],
+    ],
+    area: ['Whole spine', 'Весь позвоночник'],
+    muscles: ['lower_back', 'upper_back'],
+  },
+  {
+    id: 'worlds_greatest',
+    en: "World's Greatest Stretch",
+    name: 'Лучшая растяжка в мире',
+    dose: { reps: 4, tempo: 7 },
+    sides: { each: 'side', now: 'foot ahead' },
+    ready: 12,
+    swap: 8,
+    why: ["Opens the hips and the upper back, so the lower back doesn't move for them.", 'Раскрывает бёдра и грудной отдел, чтобы поясница не двигалась за них.'],
+    how: [
+      ['A long lunge: the front foot outside your hands, the back leg straight.', 'Длинный выпад: передняя стопа снаружи от рук, задняя нога прямая.'],
+      ['Sink the elbow next to the front foot, then open the same arm to the ceiling.', 'Опусти локоть рядом с передней стопой, потом раскрой эту же руку к потолку.'],
+      ['Your eyes follow the hand, the hips stay where they are.', 'Взгляд идёт за рукой, таз остаётся на месте.'],
+    ],
+    area: ['Hips · Upper back · Chest', 'Бёдра · Грудной отдел · Грудь'],
+    muscles: ['glutes', 'upper_back', 'chest_mid', 'quads'],
+  },
+  {
+    id: 'curl_up',
+    en: 'McGill Curl-Up',
+    name: 'Скручивание Макгилла',
+    dose: { sets: 5, hold: 10, rest: 4 },
+    why: ['Builds the abs without bending the lower back.', 'Укрепляет пресс, не сгибая поясницу.'],
+    how: [
+      ['On your back: one knee bent, the other leg straight, hands under the lower back.', 'Лёжа на спине: одно колено согнуто, другая нога прямая, ладони под поясницей.'],
+      ['Brace, then lift the head and shoulders as one piece, only a little.', 'Напряги пресс и чуть приподними голову и плечи как одно целое.'],
+      ['The lower back does not move. Keep breathing.', 'Поясница не двигается. Не задерживай дыхание.'],
+    ],
+    area: ['Abs', 'Пресс'],
+    muscles: [],
+  },
+  {
+    id: 'side_plank',
+    en: 'Side Plank',
+    name: 'Боковая планка',
+    dose: { sets: 5, hold: 10, rest: 4 },
+    sides: { each: 'side', now: 'elbow down' },
+    why: ['Builds your sides: they hold the back in deadlifts and squats.', 'Укрепляет бока, они держат спину в тяге и приседе.'],
+    how: [
+      ['Elbow under the shoulder, legs straight, one foot on the other.', 'Локоть под плечом, ноги прямые, стопа на стопе.'],
+      ['Lift the hips until head, hips and feet are in one line.', 'Подними таз, чтобы голова, таз и стопы были на одной линии.'],
+      ["Don't let the hips sag. Too hard? Hold it from the knees.", 'Таз не проседает. Тяжело? Держи с опорой на колени.'],
+    ],
+    area: ['Sides of the waist', 'Бока, косые мышцы живота'],
+    muscles: [],
+  },
+  {
+    id: 'bird_dog',
+    en: 'Bird-Dog',
+    name: 'Птица-собака',
+    dose: { sets: 5, hold: 10, rest: 4 },
+    sides: { each: 'side', now: 'leg back' },
+    why: ['Teaches the back to stay flat while the arms and legs move.', 'Учит держать спину ровно, пока двигаются руки и ноги.'],
+    how: [
+      ['On all fours with a flat back.', 'На четвереньках, спина ровная.'],
+      ['Reach one leg back and the opposite arm forward, no higher than the back.', 'Вытяни ногу назад и противоположную руку вперёд, не выше спины.'],
+      ['The hips stay level, the lower back does not arch.', 'Таз не разворачивается, поясница не прогибается.'],
+    ],
+    area: ['Lower back · Glutes', 'Поясница · Ягодицы'],
+    muscles: [],
+  },
+  {
+    id: 'knee_wall',
+    en: 'Knee-to-Wall',
+    name: 'Колено к стене',
+    dose: { reps: 10, tempo: 4 },
+    sides: { each: 'leg', now: 'foot ahead' },
+    why: ['Ankle mobility, so your heels stay down in the squat.', 'Подвижность голеностопа, чтобы пятки не отрывались в приседе.'],
+    how: [
+      ['Hands on a wall, the front foot about a hand away from it.', 'Ладони на стене, передняя стопа примерно в ладони от неё.'],
+      ['Bring the knee to the wall over the toes, and back. The heel stays down.', 'Веди колено к стене над носком и обратно. Пятка прижата к полу.'],
+      ['Easy to reach? Move the foot a little further away.', 'Достаёшь легко? Отодвинь стопу чуть дальше.'],
+    ],
+    area: ['Ankle · Calf', 'Голеностоп · Икра'],
+    muscles: ['calves'],
+  },
+  {
+    id: 'deep_squat',
+    en: 'Deep Squat Hold',
+    name: 'Глубокий присед',
+    dose: { sets: 2, hold: 30, rest: 15 },
+    why: ['Gets you used to the bottom of the squat.', 'Привыкаешь к нижней точке приседа.'],
+    how: [
+      ['Feet a little wider than the shoulders, toes slightly out.', 'Стопы чуть шире плеч, носки немного наружу.'],
+      ['Sit as low as you can with the heels down and the chest up.', 'Сядь как можно ниже: пятки на полу, грудь вверх.'],
+      ['The elbows gently push the knees out.', 'Локти мягко разводят колени.'],
+    ],
+    area: ['Inner thighs · Glutes · Ankles', 'Внутренняя часть бедра · Ягодицы · Голеностоп'],
+    muscles: ['adductors', 'glutes'],
+  },
+  {
+    id: 'hamstring_towel',
+    en: 'Lying Hamstring Stretch with Towel',
+    name: 'Бицепс бедра лёжа с полотенцем',
+    dose: { sets: 2, hold: 60, rest: 10 },
+    sides: { each: 'leg', now: 'leg up' },
+    ready: 15,
+    swap: 12,
+    why: ['Back of the thigh, for hinges and Romanian deadlifts.', 'Задняя поверхность бедра, для наклонов и румынской тяги.'],
+    how: [
+      ['On your back, a towel round one foot, the other leg flat on the floor.', 'Лёжа на спине: полотенце вокруг стопы, вторая нога прямая на полу.'],
+      ['Raise the straight leg and pull it in with the towel until you feel the stretch.', 'Подними прямую ногу и подтягивай её полотенцем, пока не почувствуешь растяжение.'],
+      ['The hips and the other leg stay on the floor.', 'Таз и вторая нога остаются на полу.'],
+    ],
+    area: ['Back of the thigh', 'Задняя поверхность бедра'],
+    muscles: ['hamstrings'],
+  },
+  {
+    id: 'hip_flexor',
+    en: 'Half-Kneeling Hip Flexor Stretch',
+    name: 'Сгибатели бедра на колене',
+    dose: { sets: 2, hold: 60, rest: 10 },
+    sides: { each: 'leg', now: 'knee down' },
+    why: ['Front of the hip, often tight from sitting.', 'Перед бедра, он часто зажат от сидения.'],
+    how: [
+      ['One knee on the floor, the other foot in front.', 'Одно колено на полу, вторая стопа впереди.'],
+      ["Squeeze the glute and don't arch the lower back.", 'Напряги ягодицу и не прогибай поясницу.'],
+      ['Then bring the hips forward, the trunk stays upright.', 'Потом подай таз вперёд, корпус остаётся прямым.'],
+    ],
+    area: ['Front of the hip and thigh', 'Перед бедра'],
+    muscles: ['quads'],
+  },
+  {
+    id: 'frog',
+    en: 'Frog Stretch',
+    name: 'Лягушка',
+    dose: { sets: 2, hold: 60, rest: 10 },
+    why: ['Inner thighs, for a deep squat.', 'Внутренняя часть бедра, для глубокого приседа.'],
+    how: [
+      ['On your forearms, knees wide, feet turned out.', 'Встань на предплечья, колени широко, стопы развёрнуты наружу.'],
+      ['Slowly let the hips sink back until you feel the inner thighs.', 'Медленно уводи таз назад, пока не почувствуешь внутреннюю часть бедра.'],
+      ['Flat back, slow breaths, no bouncing.', 'Спина ровная, дыши спокойно, не пружинь.'],
+    ],
+    area: ['Inner thighs', 'Внутренняя часть бедра'],
+    muscles: ['adductors'],
+  },
 ];
 
 export const STRETCH_BY_ID: Record<string, Stretch> = Object.fromEntries(STRETCHES.map((s) => [s.id, s]));
@@ -118,11 +200,12 @@ export interface StretchRoutine {
   moves: string[];
 }
 
+/** The three blocks, in the order they are done. */
 export const STRETCH_ROUTINES: StretchRoutine[] = [
-  { id: 'full', title: 'Full Body', about: 'Everything once, head to toe', moves: ['neck_side', 'doorway_chest', 'overhead_triceps', 'side_bend', 'childs_pose', 'cobra', 'hip_flexor', 'forward_fold', 'figure_four'] },
-  { id: 'upper', title: 'Upper Body', about: 'Chest, back, shoulders and arms', moves: ['cross_body', 'doorway_chest', 'overhead_triceps', 'biceps_wall', 'forearm', 'side_bend', 'thread_needle', 'childs_pose'] },
-  { id: 'lower', title: 'Legs & Glutes', about: 'After squats, deadlifts and lunges', moves: ['standing_quad', 'hip_flexor', 'seated_hamstring', 'figure_four', 'butterfly', 'calf_wall', 'down_dog'] },
-  { id: 'back', title: 'Back & Posture', about: 'For a stiff back and long days at a desk', moves: ['cat_cow', 'thread_needle', 'childs_pose', 'cobra', 'doorway_chest', 'supine_twist', 'knee_chest'] },
-  { id: 'hips', title: 'Hips', about: 'For a deeper and easier squat', moves: ['hip_flexor', 'pigeon', 'butterfly', 'side_lunge', 'deep_squat'] },
-  { id: 'quick', title: 'Quick Reset', about: 'Between things, no mat needed', moves: ['neck_side', 'side_bend', 'doorway_chest', 'standing_quad', 'forward_fold'] },
+  { id: 'core', title: 'Back & Core', about: 'Warm up the spine, then the muscles that hold it', moves: ['cat_cow', 'worlds_greatest', 'curl_up', 'side_plank', 'bird_dog'] },
+  { id: 'squat', title: 'Squat Prep', about: 'Ankles and the bottom position', moves: ['knee_wall', 'deep_squat'] },
+  { id: 'long', title: 'Long Stretches', about: 'Hamstrings, hips and inner thighs', moves: ['hamstring_towel', 'hip_flexor', 'frog'] },
 ];
+
+/** All three, one after the other. */
+export const FULL_ROUTINE: StretchRoutine = { id: 'all', title: 'Full Routine', about: 'All three blocks in one go', moves: STRETCH_ROUTINES.flatMap((r) => r.moves) };

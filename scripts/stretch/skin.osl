@@ -1,0 +1,97 @@
+// The mannequin's skin, shorts and the highlighted muscles, drawn per pixel from the rest position.
+// The grooves and the abs are those of src/lib/mannequinShader.ts.
+#define GROOVE 0.0037
+#define TIP 0.0006
+#define CUT(ax, ay, bx, by, wa, wb) d = min(d, cut(px, py, (ax) * K, ay, (bx) * K, by, wa, wb));
+#define ARC(ax, ay, mx, my, bx, by, wa, wm, wb) d = min(d, arc(px, py, (ax) * K, ay, (mx) * K, my, (bx) * K, by, wa, wm, wb));
+float sstep(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+float cut(float px, float py, float ax, float ay, float bx, float by, float wa, float wb) {
+  float bax = bx - ax; float bay = by - ay; float pax = px - ax; float pay = py - ay;
+  float t = clamp((pax * bax + pay * bay) / max(bax * bax + bay * bay, 1e-9), 0, 1);
+  return hypot(pax - bax * t, pay - bay * t) - mix(wa, wb, t);
+}
+float arc(float px, float py, float ax, float ay, float mx, float my, float bx, float by, float wa, float wm, float wb) {
+  float cx = 2 * mx - 0.5 * (ax + bx); float cy = 2 * my - 0.5 * (ay + by); float d = 1; float fx = ax; float fy = ay; float wf = wa;
+  for (int i = 1; i <= 9; i++) {
+    float t = i / 9.0; float tx = mix(mix(ax, cx, t), mix(cx, bx, t), t); float ty = mix(mix(ay, cy, t), mix(cy, by, t), t);
+    float wt = t < 0.5 ? mix(wa, wm, t * 2) : mix(wm, wb, t * 2 - 1); d = min(d, cut(px, py, fx, fy, tx, ty, wf, wt)); fx = tx; fy = ty; wf = wt;
+  }
+  return d;
+}
+float roundedBox(float px, float py, float cx, float cy, float hx, float hy, float r) {
+  float qx = fabs(px - cx) - hx + r; float qy = fabs(py - cy) - hy + r; return hypot(max(qx, 0), max(qy, 0)) + min(max(qx, qy), 0) - r;
+}
+float roundMax(float a, float b, float k) { float h = clamp(0.5 + 0.5 * (a - b) / k, 0, 1); return mix(b, a, h) + k * h * (1 - h); }
+float absShape(point p) {
+  float u = fabs(p[0] - 0.005); float v = p[1] + 0.08 * u;
+  float d = roundedBox(u, v, 0.0355, 0.3655, 0.0295, 0.0245, 0.013);
+  d = min(d, roundedBox(u, v, 0.0375, 0.3005, 0.0315, 0.0290, 0.014)); d = min(d, roundedBox(u, v, 0.0350, 0.2370, 0.0290, 0.0240, 0.012));
+  float lowerEdge = mix(0.034, 0.060, clamp((p[1] - 0.150) / 0.050, 0, 1));
+  d = min(d, roundMax(roundedBox(u, v, 0.0330, 0.1760, 0.0270, 0.0260, 0.012), u - lowerEdge, 0.012));
+  return d;
+}
+float obliqueShape(point p) {
+  float u = fabs(p[0] - 0.005); float flankEdge = mix(0.064, 0.081, clamp((p[1] - 0.150) / 0.090, 0, 1));
+  float top = min(0.300 + 0.8 * (u - flankEdge), 0.335); return roundMax(flankEdge - u, p[1] - top, 0.022);
+}
+void armChart(point p, output float ang, output float s, output float off) {
+  vector S = vector(0.252, 0.545, -0.052); vector E = vector(0.362, 0.298, -0.066); vector W = vector(0.502, 0.090, 0.012);
+  vector d1 = normalize(E - S); vector d2 = normalize(W - E); vector f1 = normalize(vector(0, 0, 1) - d1[2] * d1); vector f2 = normalize(vector(0, 0, 1) - d2[2] * d2);
+  vector o1 = cross(f1, d1); vector o2 = cross(f2, d2); o1 *= sign(o1[0]); o2 *= sign(o2[0]);
+  vector q = vector(fabs(p[0]), p[1], p[2]) - E; float t1 = dot(q, d1); float t2 = dot(q, d2); float w = sstep(0, 1, (dot(q, normalize(d1 + d2)) + 0.06) / 0.12);
+  vector rel = mix(q - t1 * d1, q - t2 * d2, w); ang = degrees(atan2(dot(rel, mix(o1, o2, w)), dot(rel, mix(f1, f2, w)))); s = length(E - S) + mix(t1, t2, w); off = length(rel);
+}
+float armCuts(float ang, float s) {
+  float d = 1; float back = mod(ang + 360, 360); float px; float py = s; float K;
+  K = 0.00122; px = ang * K; ARC(8, -0.075, 46, 0.060, 91, 0.186, GROOVE * 0.6, GROOVE, GROOVE * 0.4) ARC(172, -0.075, 134, 0.060, 91, 0.186, GROOVE * 0.6, GROOVE, GROOVE * 0.4)
+  return d;
+}
+float legCuts(point p3) {
+  float y = p3[1];
+  float cx = y > -0.40 ? mix(0.142, 0.125, clamp((y + 0.40) / 0.40, 0, 1)) : mix(0.191, 0.142, clamp((y + 0.85) / 0.45, 0, 1));
+  float cz = y > -0.40 ? mix(0.000, 0.013, clamp((y + 0.40) / 0.30, 0, 1)) : (y > -0.60 ? mix(-0.051, 0.000, (y + 0.60) / 0.20) : mix(-0.044, -0.051, clamp((y + 0.85) / 0.25, 0, 1)));
+  float ang = degrees(atan2(fabs(p3[0]) - cx, p3[2] - cz)); float back = mod(ang + 360, 360); float d = 1; float px; float py = y; float K;
+  K = 0.00140; px = ang * K; ARC(24, -0.020, 43, -0.185, 12, -0.328, GROOVE * 0.7, GROOVE * 1.1, GROOVE) ARC(-1, -0.030, -10, -0.190, 12, -0.328, GROOVE * 0.7, GROOVE * 1.1, GROOVE) CUT(12, -0.322, 12, -0.415, GROOVE, 0.020)
+  K = 0.00130; px = back * K; ARC(174, -0.100, 179, -0.230, 178, -0.325, GROOVE, GROOVE, GROOVE) CUT(178, -0.320, 178, -0.430, GROOVE, 0.024) ARC(212, -0.110, 207, -0.270, 186, -0.385, TIP, GROOVE * 0.9, GROOVE * 0.7)
+  K = 0.00098; px = back * K; CUT(182, -0.440, 182, -0.540, GROOVE * 0.5, GROOVE) CUT(182, -0.540, 182, -0.636, GROOVE, GROOVE) ARC(182, -0.634, 224, -0.668, 274, -0.572, GROOVE, GROOVE, TIP) ARC(182, -0.634, 146, -0.648, 94, -0.545, GROOVE, GROOVE, TIP) CUT(182, -0.690, 182, -0.810, GROOVE * 0.4, 0.016)
+  return d;
+}
+float torsoCuts(point p3) {
+  float d = 1; float K = 1; float px; float py = p3[1];
+  if (p3[2] < -0.02) {
+    px = fabs(p3[0] - 0.004);
+    CUT(0, 0.095, 0, 0.740, 0.0055, 0.0045) ARC(0.010, 0.650, 0.090, 0.638, 0.172, 0.650, GROOVE, GROOVE, TIP) ARC(0, 0.456, 0.048, 0.546, 0.100, 0.600, GROOVE * 0.6, GROOVE, GROOVE) ARC(0.100, 0.600, 0.138, 0.622, 0.176, 0.652, GROOVE, GROOVE, TIP)
+    ARC(0.225, 0.515, 0.125, 0.495, 0.046, 0.540, GROOVE * 0.6, GROOVE, GROOVE * 0.8) ARC(0, 0.385, 0.056, 0.235, 0.172, 0.112, GROOVE * 0.7, GROOVE, GROOVE * 0.5) ARC(0.042, 0.080, 0.045, 0.200, 0.004, 0.318, GROOVE, GROOVE * 0.8, GROOVE * 0.6)
+  } else {
+    px = fabs(p3[0] - 0.003); d = min(d, cut(fabs(p3[0]), p3[1], 0, 0.420, 0, 0.660, 0.0098, 0.0098)); ARC(0, 0.610, 0.108, 0.588, 0.205, 0.528, GROOVE, GROOVE * 0.9, GROOVE * 0.5)
+  }
+  return d;
+}
+shader skin(
+  point Rest = point(0),
+  float Field = -1,       // signed distance to the highlighted muscles' outline, positive inside
+  float Abs = 0,          // 1: the six-pack's cubes are highlighted
+  float Obl = 0,          // 1 right side, 2 left side, 3 both obliques
+  float Skin = 0.62, float Shorts = 0.045, float Band = 0.018, float Ink = 0.85, float Cuts = 1,
+  float Glow = 0.16, float Rim = 0.5,
+  output color Col = 0, output float Rough = 0.42, output float Mark = 0, output color Em = 0)
+{
+  float x = Rest[0]; float y = Rest[1]; float z = Rest[2]; float ax = fabs(x);
+  float notArm = sstep(0.280, 0.258, ax); float ff = sstep(-0.04, 0.08, z);
+  float waistY = 0.148 - 0.010 * ff * exp(-pow(ax / 0.14, 2)); float hemY = -0.162 + 0.012 * ff + 0.016 * sstep(0.08, 0.21, ax) * ff; float e = 0.0016;
+  float sh = clamp(notArm * sstep(waistY + e, waistY - e, y) * sstep(hemY - e, hemY + e, y), 0, 1);
+  float trim = sh * max(sstep(waistY - 0.020, waistY - 0.017, y), sstep(hemY + 0.0125, hemY + 0.0095, y));
+  float seam = 1 - 0.16 * notArm * exp(-pow((y - waistY) / 0.0055, 2)) - 0.12 * notArm * exp(-pow((y - hemY) / 0.0055, 2));
+  float base = mix(Skin, mix(Shorts, Band, trim), sh) * seam;
+  // the muscle, parted by its grooves and domed towards its edges
+  float d = 1; if (Cuts > 0) { d = y < 0 ? legCuts(Rest) : torsoCuts(Rest); float pit = y > 0.50 ? 0.155 : (y > 0.36 ? 0.205 : 0.19);
+    if (ax > pit) { float a; float s; float o; armChart(Rest, a, s, o); if (o < 0.12) d = min(d, armCuts(a, s)); } }
+  if (sh > 0.5) d = (z < -0.02 && y > -0.19 && y < 0.095) ? ax - 0.008 : 1;
+  float a = 0.0009; float inside = min(Field, d); float mark = sstep(-a, a, Field) * mix(1, sstep(-a, a, d), Cuts);
+  if (Abs > 0.5 && z > 0) { float q = -absShape(Rest); mark = max(mark, sstep(-a, a, q)); inside = max(inside, q); }
+  if (Obl > 0.5 && z > -0.075 && y > 0.155 && ax < 0.25) { float q = min(-obliqueShape(Rest), (z + 0.075) * 0.8); q = min(q, y - 0.156); if (Obl < 1.5 && x > 0.006) q = -1; if (Obl > 1.5 && Obl < 2.5 && x < 0.006) q = -1; mark = max(mark, sstep(-a, a, q)); inside = max(inside, q); }
+  float dome = mix(0.55, 1, sstep(0, 0.017, inside)); mark *= 1 - 0.55 * trim;
+  float keep = 1 - mark; Col = color(base * keep, base * keep + Ink * mark * dome, base * keep); Rough = mix(mix(0.42, 0.85, sh), 0.45, mark); Mark = mark;
+  // the cool studio rim of the app's 3D body
+  float f = pow(1 - clamp(fabs(dot(N, I)), 0, 1), 2.55) * Rim * mix(0.45, 1, sstep(-0.35, 0.65, N[2])) * mix(1, 0.4, sh); Em = color(f, f + Glow * mark * dome, f);
+}

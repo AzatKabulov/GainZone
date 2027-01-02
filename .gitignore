@@ -20,3 +20,6 @@ yarn-error.*
 *.tsbuildinfo
 
 .cache-img/
+__pycache__/
+# renders of the stretching models, see scripts/stretch/build.py
+scripts/stretch/work/

@@ -21,8 +21,6 @@ interface SettingsState {
   prefill: boolean;
   /** Language of the exercise names (the rest of the app is English). */
   exLang: 'en' | 'ru';
-  /** How long each stretch is held, seconds. */
-  stretchHold: number;
   /** Default rest between sets, seconds. */
   defaultRest: number;
   /** Dashboard: section order (empty = default). New sections are appended automatically. */
@@ -47,7 +45,6 @@ export const useSettings = create<SettingsState>()(
       keepAwake: true,
       prefill: true,
       exLang: 'en',
-      stretchHold: 30,
       defaultRest: 120,
       dashOrder: [],
       dashHidden: [],

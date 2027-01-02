@@ -147,7 +147,7 @@ export default function ProfileScreen() {
         </Card>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
           <BodyLink icon="resize-outline" title="MEASUREMENTS" sub={tape ? `${tape.m.label} ${fmtKg(tape.p.value)} ${tape.m.unit.toLowerCase()}` : 'Chest, arms, thighs…'} onPress={() => router.push('/body')} />
-          <BodyLink icon="leaf-outline" title="STRETCHING" sub={stretched ? `${stretched} this week` : 'Routines with a timer'} onPress={() => router.push('/stretch')} />
+          <BodyLink icon="leaf-outline" title="STRETCHING" sub={stretched ? `${stretched} this week` : 'Ten exercises with a timer'} onPress={() => router.push('/stretch')} />
         </View>
 
         {/* records */}

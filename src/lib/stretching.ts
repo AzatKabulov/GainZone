@@ -1,39 +1,64 @@
-import { MUSCLES, setCredit, type MuscleId } from '@/data/muscles';
-import { STRETCH_BY_ID, STRETCH_ROUTINES, STRETCHES, type Stretch } from '@/data/stretches';
+import { setCredit, type MuscleId } from '@/data/muscles';
+import { FULL_ROUTINE, STRETCH_BY_ID, STRETCH_ROUTINES, STRETCHES, type Line, type Stretch } from '@/data/stretches';
 import { getExercise } from '@/lib/exercise';
 import { isWorking } from '@/lib/stats';
 import type { StretchSession, Workout } from '@/store/data';
 
-export const HOLDS = [20, 30, 45, 60];
-/** Seconds to get into position: for a new stretch, and for the other side of the same one. */
-export const READY = 6;
-export const SWITCH = 4;
+/** Seconds to get into position for a new exercise, and to change sides. */
+const READY = 10;
+const SWAP = 6;
 
+/** One hold, or one run of repetitions, and the time before it. */
 export interface Step {
   stretch: Stretch;
   side: 'left' | 'right' | null;
+  /** counts the exercises, and the two sides of one as two */
+  block: number;
+  set: number;
+  sets: number;
+  /** what the time before it is for, and how long that and the work itself take, seconds */
+  before: 'ready' | 'switch' | 'rest';
+  lead: number;
+  work: number;
 }
 
-/** A stretch with sides is two steps, one after the other. */
+/** Everything in the order it is done: all sets of one side, then of the other. */
 export function stepsOf(moves: string[]): Step[] {
-  return moves.flatMap((id): Step[] => {
+  const steps: Step[] = [];
+  let block = 0;
+  for (const id of moves) {
     const stretch = STRETCH_BY_ID[id];
-    if (!stretch) return [];
-    return stretch.sides
-      ? [
-          { stretch, side: 'left' },
-          { stretch, side: 'right' },
-        ]
-      : [{ stretch, side: null }];
-  });
+    if (!stretch) continue;
+    const d = stretch.dose;
+    const [sets, work, rest] = 'reps' in d ? [1, d.reps * d.tempo, 0] : [d.sets, d.hold, d.rest];
+    for (const side of stretch.sides ? (['left', 'right'] as const) : [null]) {
+      for (let set = 0; set < sets; set++) {
+        if (set) steps.push({ stretch, side, block, set, sets, before: 'rest', lead: rest, work });
+        else if (side === 'right') steps.push({ stretch, side, block, set, sets, before: 'switch', lead: stretch.swap ?? SWAP, work });
+        else steps.push({ stretch, side, block, set, sets, before: 'ready', lead: stretch.ready ?? READY, work });
+      }
+      block++;
+    }
+  }
+  return steps;
 }
 
-export const secondsOf = (moves: string[], hold: number) => stepsOf(moves).reduce((sum, s) => sum + hold + (s.side === 'right' ? SWITCH : READY), 0);
-export const minutesOf = (moves: string[], hold: number) => Math.max(1, Math.round(secondsOf(moves, hold) / 60));
+export const secondsOf = (moves: string[]) => stepsOf(moves).reduce((sum, s) => sum + s.lead + s.work, 0);
+export const minutesOf = (moves: string[]) => Math.max(1, Math.round(secondsOf(moves) / 60));
+
+/** "8 REPS", "5 × 10 S" */
+export function doseOf(s: Stretch): string {
+  const d = s.dose;
+  return 'reps' in d ? `${d.reps} REPS` : `${d.sets} × ${d.hold} S`;
+}
+/** "EACH SIDE", "EACH LEG", or nothing */
+export const eachOf = (s: Stretch) => (s.sides ? `EACH ${s.sides.each.toUpperCase()}` : null);
+/** "LEFT KNEE DOWN", or nothing when there are no sides */
+export const sideOf = (s: Step) => (s.side && s.stretch.sides ? `${s.side} ${s.stretch.sides.now}`.toUpperCase() : null);
 
 const DAY = 24 * 60 * 60 * 1000;
 
-/** Up to six stretches for what the last workout trained, when it was less than a day ago. */
+/** Two to four stretches for what the last workout trained, when it was less than a day ago. */
 export function afterWorkout(history: Workout[], now = Date.now()): { workout: Workout; moves: string[] } | null {
   const workout = history[0];
   if (!workout || now - Date.parse(workout.ended_at ?? workout.started_at) > DAY) return null;
@@ -47,30 +72,28 @@ export function afterWorkout(history: Workout[], now = Date.now()): { workout: W
       if (credit) need.set(m, (need.get(m) ?? 0) + n * credit);
     }
   }
-  const moves: string[] = [];
-  while (moves.length < 6) {
-    let top: { id: string; score: number } | null = null;
+  const picked = new Set<string>();
+  while (picked.size < 4) {
+    let top: { s: Stretch; score: number } | null = null;
     for (const s of STRETCHES) {
-      if (moves.includes(s.id)) continue;
+      if (picked.has(s.id)) continue;
       const score = s.muscles.reduce((sum, m, i) => sum + (need.get(m) ?? 0) * (i ? 0.5 : 1), 0);
-      if (score > (top?.score ?? 0.9)) top = { id: s.id, score };
+      if (score > (top?.score ?? 0.9)) top = { s, score };
     }
     if (!top) break;
-    moves.push(top.id);
+    picked.add(top.s.id);
     // what this one covers counts for less, so the next one goes to another muscle
-    for (const m of STRETCH_BY_ID[top.id].muscles) need.set(m, (need.get(m) ?? 0) * 0.3);
+    for (const m of top.s.muscles) need.set(m, (need.get(m) ?? 0) * 0.3);
   }
-  // standing ones first, then down to the floor once
-  const order = (id: string) => (ON_FLOOR.has(id) ? 1 : 0);
-  return moves.length ? { workout, moves: moves.sort((a, b) => order(a) - order(b)) } : null;
+  // one by itself is not worth a routine; the list's order goes from moving to long holds
+  return picked.size > 1 ? { workout, moves: STRETCHES.filter((s) => picked.has(s.id)).map((s) => s.id) } : null;
 }
-const ON_FLOOR = new Set(['childs_pose', 'cat_cow', 'thread_needle', 'cobra', 'supine_twist', 'knee_chest', 'figure_four', 'hip_flexor', 'seated_hamstring', 'pigeon', 'butterfly', 'down_dog']);
 
-export const routineById = (id: string) => STRETCH_ROUTINES.find((r) => r.id === id);
+export const routineById = (id: string) => [FULL_ROUTINE, ...STRETCH_ROUTINES].find((r) => r.id === id);
 
+/** A line in the language of the exercise names. */
+export const say = (line: Line, lang: 'en' | 'ru') => line[lang === 'ru' ? 1 : 0];
 export const stretchName = (s: Stretch, lang: 'en' | 'ru') => (lang === 'ru' ? s.name : s.en);
-export const stretchCue = (s: Stretch, lang: 'en' | 'ru') => (lang === 'ru' ? s.cueRu : s.cue);
-export const stretchMuscles = (s: Stretch, lang: 'en' | 'ru') => s.muscles.map((m) => (lang === 'ru' ? MUSCLES[m].name : MUSCLES[m].en)).join(' · ');
 
 /** Finished sessions, newest first. */
 export const stretchHistory = (all: Record<string, StretchSession>) =>
